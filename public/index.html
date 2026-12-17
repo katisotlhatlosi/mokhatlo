@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mokhatlo • Digital Record-Keeping Book</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📒</text></svg>">
+</head>
+<body>
+
+  <div class="top-accent-bar"></div>
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-container">
+      <div class="brand-section">
+        <div class="brand-logo" title="Mokhatlo Record Book" onclick="app.switchTab(1)" style="cursor: pointer;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <h1 id="headerGroupName">Mokhatlo oa Tsoelopele</h1>
+          <div class="group-sub">
+            <span id="headerVillage">📍 Ha-Abia, Maseru</span>
+            <span>•</span>
+            <span>📒 10-Tab Digital Record Book (Maloti M)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div id="syncStatusPill" class="sync-pill offline">
+          <span class="pulse-dot"></span>
+          <span id="syncStatusText">Connecting...</span>
+        </div>
+
+        <div class="auth-status-bar">
+          <div id="authRolePill" class="role-pill view-only">
+            🔒 View Only - Secretary can edit
+          </div>
+          <button id="btnChangePin" class="btn btn-outline btn-sm" style="display: none;" onclick="app.openModal('modalChangePin')">
+            🔑 Change PIN
+          </button>
+          <button id="btnAuthAction" class="btn btn-primary btn-sm" onclick="app.openLoginModal()">
+            🔐 Log In
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 10-Tab Navigation Strip (Jump to ANY tab anytime, no forced order) -->
+  <nav class="book-tabs-bar" aria-label="10 Record Book Tabs">
+    <div class="book-tabs-inner" id="bookTabsNav">
+      <button class="book-tab-btn active" data-tab="1" onclick="app.switchTab(1)"><span class="tab-num">1</span> Register</button>
+      <button class="book-tab-btn" data-tab="2" onclick="app.switchTab(2)"><span class="tab-num">2</span> Social Fund (SF) Ledger</button>
+      <button class="book-tab-btn" data-tab="3" onclick="app.switchTab(3)"><span class="tab-num">3</span> Savings</button>
+      <button class="book-tab-btn" data-tab="4" onclick="app.switchTab(4)"><span class="tab-num">4</span> SF Payout Book</button>
+      <button class="book-tab-btn" data-tab="5" onclick="app.switchTab(5)"><span class="tab-num">5</span> Fines Due Ledger</button>
+      <button class="book-tab-btn" data-tab="6" onclick="app.switchTab(6)"><span class="tab-num">6</span> Loans Disbursement</button>
+      <button class="book-tab-btn" data-tab="7" onclick="app.switchTab(7)"><span class="tab-num">7</span> SF Cashbook</button>
+      <button class="book-tab-btn" data-tab="8" onclick="app.switchTab(8)"><span class="tab-num">8</span> Main Fund Cashbook</button>
+      <button class="book-tab-btn" data-tab="9" onclick="app.switchTab(9)"><span class="tab-num">9</span> Group Account Cashbook</button>
+      <button class="book-tab-btn" data-tab="10" onclick="app.switchTab(10)"><span class="tab-num">10</span> Log of All Records</button>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="main-content">
+
+    <!-- Global View-Only Notice (shown on Tabs 1-9 when not logged in as Secretary) -->
+    <div id="globalViewOnlyBanner" class="view-only-banner">
+      <div>
+        🔒 <strong>View Only - Secretary can edit</strong> — You can view, search, and filter all 10 tabs in real time. Log in with the Secretary PIN to add, edit, or delete records.
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="app.openLoginModal()">🔐 Secretary / Member Login</button>
+    </div>
+
+    <!-- ==================== TAB 1: REGISTER ==================== -->
+    <section id="tab1" class="view-section active">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">📋 1. Register</div>
+            <div class="card-subtitle">All group members: name, phone, join date, active/inactive status, and designated Secretary (only one Secretary at a time).</div>
+          </div>
+          <div id="tab1ActionArea"></div>
+        </div>
+
+        <div class="stats-grid" id="tab1Stats"></div>
+
+        <div class="table-wrap">
+          <table class="book-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Member Name</th>
+                <th>Phone</th>
+                <th>Join Date</th>
+                <th>Status</th>
+                <th>Secretary</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tab1Tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: SOCIAL FUND (SF) LEDGER ==================== -->
+    <section id="tab2" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🛡️ 2. Social Fund (SF) Ledger</div>
+            <div class="card-subtitle">Record SF contributions per member per meeting date. Every entry MUST choose Cash OR Account.</div>
+          </div>
+          <div id="tab2ActionArea"></div>
+        </div>
+
+        <div class="filter-bar">
+          <div class="filter-item">
+            <label for="sfDateFilter">Selected Day (for Day Total & Filter)</label>
+            <input type="date" id="sfDateFilter" class="form-input" onchange="app.renderCurrentTab()">
+          </div>
+          <div class="filter-item">
+            <label for="sfShowMode">Show Entries</label>
+            <select id="sfShowMode" class="form-select" onchange="app.renderCurrentTab()">
+              <option value="all">All Dates</option>
+              <option value="selected">Only Selected Day</option>
+            </select>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="app.clearSfFilter()">Show All Dates</button>
+        </div>
+
+        <div class="stats-grid" id="tab2Stats"></div>
+
+        <div class="table-wrap">
+          <table class="book-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Member Name</th>
+                <th>Amount (M)</th>
+                <th>Cash / Account</th>
+                <th>Total SF That Day (M)</th>
+                <th>Notes</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tab2Tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: SAVINGS ==================== -->
+    <section id="tab3" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">💰 3. Savings</div>
+            <div class="card-subtitle">Record savings per member per meeting date. Every entry MUST choose Cash OR Account.</div>
+          </div>
+          <div id="tab3ActionArea"></div>
+        </div>
+
+        <div class="filter-bar">
+          <div class="filter-item">
+            <label for="savDateFilter">Selected Day (for Day Total & Filter)</label>
+            <input type="date" id="savDateFilter" class="form-input" onchange="app.renderCurrentTab()">
+          </div>
+          <div class="filter-item">
+            <label for="savShowMode">Show Entries</label>
+            <select id="savShowMode" class="form-select" onchange="app.renderCurrentTab()">
+              <option value="all">All Dates</option>
+              <option value="selected">Only Selected Day</option>
+            </select>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="app.clearSavFilter()">Show All Dates</button>
+        </div>
+
+        <div class="stats-grid" id="tab3Stats"></div>
+
+        <h3 style="font-size: 14px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin: 14px 0 8px;">Total Savings Per Member (Maloti M)</h3>
+        <div class="member-summary-grid" id="tab3MemberTotals"></div>
+
+        <div class="table-wrap">
+          <table class="book-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Member Name</th>
+                <th>Amount Saved (M)</th>
+                <th>Cash / Account</th>
+                <th>Total Savings That Day (M)</th>
+                <th>Member Total Savings (M)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tab3Tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: SOCIAL FUND PAYOUT BOOK ==================== -->
+    <section id="tab4" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🎁 4. Social Fund Payout Book</div>
+            <div class="card-subtitle">Record payouts from Social Fund. Every entry MUST choose Gift OR Grant, and MUST choose Cash OR Account.</div>
+          </div>
+          <div id="tab4ActionArea"></div>
+        </div>
+
+        <div class="stats-grid" id="tab4Stats"></div>
+
+        <div class="table-wrap">
+          <table class="book-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Member Name</th>
+                <th>Reason for Payout</th>
+                <th>Type (Gift / Grant)</th>
+                <th>Amount (M)</th>
+                <th>Cash / Account</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tab4Tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: FINES DUE LEDGER ==================== -->
+    <section id="tab5" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">⚠️ 5. Fines Due Ledger</div>
+            <div class="card-subtitle">Track member fines, Paid OR Not Paid status, and Cash OR Account when paid.</div>
+          </div>
+          <div id="tab5ActionArea"></div>
+        </div>
+
+        <div class="stats-grid" id="tab5Stats"></div>
+
+        <div class="filter-bar">
+          <div class="filter-item" style="max-width: 240px;">
+            <label for="finesStatusFilter">Filter by Status</label>
+            <select id="finesStatusFilter" class="form-select" onchange="app.renderCurrentTab()">
+              <option value="all">All Fines</option>
+              <option value="Not Paid">Not Paid Only</option>
+              <option value="Paid">Paid Only</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="book-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Member Name</th>
+                <th>Type of Fine</th>
+                <th>Amount (M)</th>
+                <th>Paid / Not Paid</th>
+                <th>Cash / Account</th>
+                <th>Paid Date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tab5Tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: LOANS DISBURSEMENT LEDGER ==================== -->
+    <section id="tab6" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🤝 6. Loans Disbursement Ledger</div>
+            <div class="card-subtitle">Disbursements & repayments (Due date max 3 months from disbursed date). Auto-calculates Total Outstanding & Balance.</div>
+          </div>
+          <div id="tab6ActionArea"></div>
+        </div>
+
+        <div class="stats-grid" id="tab6Stats"></div>
+
+        <div class="table-wrap">
+          <table class="book-table">
+            <thead>
+              <tr>
+                <th>Member Name</th>
+                <th>Reason for Loan</th>
+                <th>Date Disbursed</th>
+                <th>Due Date (Max 3m)</th>
+                <th>Outstanding (M)</th>
+                <th>Interest Owed (M)</th>
+                <th>Total Outstanding (M)</th>
+                <th>Amount Paid (M)</th>
+                <th>Balance (M)</th>
+                <th>Transaction Date</th>
+                <th>Cash / Account</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tab6Tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 7: SOCIAL FUND CASHBOOK ==================== -->
+    <section id="tab7" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">📖 7. Social Fund Cashbook</div>
+            <div class="card-subtitle">Auto-filled from Tab 2 (SF Ledger) and Tab 4 (SF Payout Book). Cash changes Cash-In/Cash-Out; Account rows appear in contrasting violet colour.</div>
+          </div>
+          <span class="badge badge-cash">🔒 Auto-Filled Only</span>
+        </div>
+
+        <div class="auto-fill-banner">
+          ℹ️ <span>Read-Only Auto-Filled Book: Direct typing is disabled. Only <strong>Cash</strong> entries change Cash-In / Cash-Out & Cash Balance. <strong>Account</strong> entries are highlighted in violet so you can spot Cash vs Account instantly.</span>
+        </div>
+
+        <div class="stats-grid" id="tab7Stats"></div>
+
+        <div class="table-wrap">
+          <table class="book-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Cash / Account</th>
+                <th>Cash-In (M)</th>
+                <th>Cash-Out (M)</th>
+                <th>Running Cash Balance (M)</th>
+              </tr>
+            </thead>
+            <tbody id="tab7Tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 8: MAIN FUND CASHBOOK ==================== -->
+    <section id="tab8" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">📘 8. Main Fund Cashbook</div>
+            <div class="card-subtitle">Auto-filled daily CASH totals from Tab 3 (Savings), Tab 5 (Fines Paid), and Tab 6 (Loan Repayments & Cash Loan Disbursements). No Account transactions.</div>
+          </div>
+          <span class="badge badge-cash">💵 Cash Only • Auto-Filled</span>
+        </div>
+
+        <div class="auto-fill-banner">
+          ℹ️ <span>Read-Only Auto-Filled Book: Only <strong>Cash</strong> transactions from Main Fund appear here, totalled per day. Account transactions go to Tab 9.</span>
+        </div>
+
+        <div class="stats-grid" id="tab8Stats"></div>
+
+        <div class="table-wrap">
+          <table class="book-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Cash-In (M)</th>
+                <th>Cash-Out (M)</th>
+                <th>Running Balance (M)</th>
+              </tr>
+            </thead>
+            <tbody id="tab8Tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 9: GROUP ACCOUNT CASHBOOK ==================== -->
+    <section id="tab9" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🏦 9. Group Account Cashbook</div>
+            <div class="card-subtitle">Auto-filled daily ACCOUNT totals (M-Pesa / Bank) from Savings, Fines Paid, Loan Repayments, Loan Disbursements, SF Contributions, and SF Payouts. No Cash transactions.</div>
+          </div>
+          <span class="badge badge-account">🏦 Account Only • Auto-Filled</span>
+        </div>
+
+        <div class="auto-fill-banner">
+          ℹ️ <span>Read-Only Auto-Filled Book: Only <strong>Account</strong> (M-Pesa / Bank) transactions appear here, totalled per day. Physical Cash transactions are excluded.</span>
+        </div>
+
+        <div class="stats-grid" id="tab9Stats"></div>
+
+        <div class="table-wrap">
+          <table class="book-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Cash-In / Account In (M)</th>
+                <th>Cash-Out / Account Out (M)</th>
+                <th>Running Balance (M)</th>
+              </tr>
+            </thead>
+            <tbody id="tab9Tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 10: LOG OF ALL RECORDS ==================== -->
+    <section id="tab10" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">📜 10. Log of All Records</div>
+            <div class="card-subtitle">Read-only audit log of every add, edit, and delete across the book. Shows newest first with Secretary name & time.</div>
+          </div>
+          <span class="badge badge-inactive">🔒 Read-Only Audit Trail</span>
+        </div>
+
+        <div class="filter-bar">
+          <div class="filter-item">
+            <label for="logSearchInput">Search Log</label>
+            <input type="text" id="logSearchInput" class="form-input" placeholder="Search member, amount, change, or who..." oninput="app.renderCurrentTab()">
+          </div>
+          <div class="filter-item" style="max-width: 180px;">
+            <label for="logDateFilter">Filter by Date</label>
+            <input type="date" id="logDateFilter" class="form-input" onchange="app.renderCurrentTab()">
+          </div>
+          <div class="filter-item" style="max-width: 210px;">
+            <label for="logTabFilter">Filter by Tab</label>
+            <select id="logTabFilter" class="form-select" onchange="app.renderCurrentTab()">
+              <option value="all">All Tabs</option>
+              <option value="1. Register">1. Register</option>
+              <option value="2. SF Ledger">2. SF Ledger</option>
+              <option value="3. Savings">3. Savings</option>
+              <option value="4. SF Payout Book">4. SF Payout Book</option>
+              <option value="5. Fines Due Ledger">5. Fines Due Ledger</option>
+              <option value="6. Loans Ledger">6. Loans Ledger</option>
+              <option value="Legacy Log">Legacy Log</option>
+            </select>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="app.clearLogFilters()">Clear Filters</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="book-table">
+            <thead>
+              <tr>
+                <th>Date / Time</th>
+                <th>Which Tab</th>
+                <th>What Changed</th>
+                <th>Old Value</th>
+                <th>New Value</th>
+                <th>Who Made It</th>
+              </tr>
+            </thead>
+            <tbody id="tab10Tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal: Login (Secretary PIN or Member Name/Phone) -->
+  <div id="modalLogin" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">🔐 Log In to Mokhatlo Record Book</div>
+        <button class="modal-close-btn" onclick="app.closeModal('modalLogin')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="choice-toggle-group" style="margin-bottom: 4px;">
+          <button type="button" id="loginTabSecretaryBtn" class="choice-btn selected-cash" onclick="app.switchLoginMode('secretary')">
+            ✍️ Secretary (Edit)
+          </button>
+          <button type="button" id="loginTabMemberBtn" class="choice-btn" onclick="app.switchLoginMode('member')">
+            👁️ Member (View Only)
+          </button>
+        </div>
+
+        <div id="loginErrorBanner" class="form-error-banner"></div>
+
+        <!-- Secretary Login Form -->
+        <form id="formLoginSecretary" onsubmit="app.handleSecretaryLogin(event)" style="display: flex; flex-direction: column; gap: 12px;">
+          <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 10px 12px; font-size: 13px; color: #065f46;">
+            Designated Secretary in Register: <strong id="loginSecretaryNameDisplay">—</strong><br>
+            <small>Enter Secretary PIN to unlock Add / Edit / Delete across Tabs 1–6. (Default PIN: <code>1234</code>)</small>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="loginSecretaryPin">Secretary PIN / Password</label>
+            <input type="password" id="loginSecretaryPin" class="form-input" placeholder="Enter Secretary PIN" autocomplete="current-password" required>
+          </div>
+          <button type="submit" class="btn btn-secondary btn-block">✍️ Unlock Secretary Edit Mode</button>
+        </form>
+
+        <!-- Member View-Only Login Form -->
+        <form id="formLoginMember" onsubmit="app.handleMemberLogin(event)" style="display: none; flex-direction: column; gap: 12px;">
+          <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 10px 12px; font-size: 13px; color: #92400e;">
+            Members get <strong>View Only</strong> access and see real-time updates automatically.
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="loginMemberSelect">Select Member (or type Name / Phone below)</label>
+            <select id="loginMemberSelect" class="form-select" onchange="document.getElementById('loginMemberIdentifier').value = this.value">
+              <option value="">-- Pick your name --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="loginMemberIdentifier">Your Name or Phone Number</label>
+            <input type="text" id="loginMemberIdentifier" class="form-input" placeholder="e.g. Puleng Sekhonyana or 5812 3456" required>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">👁️ Join Book as Member (View Only)</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Change Secretary PIN -->
+  <div id="modalChangePin" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">🔑 Change Secretary PIN</div>
+        <button class="modal-close-btn" onclick="app.closeModal('modalChangePin')">×</button>
+      </div>
+      <form onsubmit="app.handleChangePinSubmit(event)">
+        <div class="modal-body">
+          <div id="changePinError" class="form-error-banner"></div>
+          <div class="form-group">
+            <label class="form-label" for="currentPinInput">Current PIN</label>
+            <input type="password" id="currentPinInput" class="form-input" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="newPinInput">New PIN (min 4 characters)</label>
+            <input type="password" id="newPinInput" class="form-input" minlength="4" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.closeModal('modalChangePin')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save New PIN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Tab 1 Member (Add / Edit) -->
+  <div id="modalMember" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title" id="modalMemberTitle">📋 Add Member</div>
+        <button class="modal-close-btn" onclick="app.closeModal('modalMember')">×</button>
+      </div>
+      <form onsubmit="app.handleMemberSubmit(event)">
+        <input type="hidden" id="memberEditId">
+        <div class="modal-body">
+          <div id="memberErrorBanner" class="form-error-banner"></div>
+          <div class="form-group">
+            <label class="form-label" for="memberNameInput">Full Name *</label>
+            <input type="text" id="memberNameInput" class="form-input" placeholder="e.g. Lineo Lerotholi" required>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="memberPhoneInput">Phone Number *</label>
+              <input type="text" id="memberPhoneInput" class="form-input" placeholder="e.g. +266 5789 0123" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="memberJoinDateInput">Join Date *</label>
+              <input type="date" id="memberJoinDateInput" class="form-input" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="memberStatusSelect">Status *</label>
+            <select id="memberStatusSelect" class="form-select" required>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+          <label style="display: flex; align-items: center; gap: 10px; background: #eff6ff; border: 1.5px solid #bfdbfe; padding: 12px; border-radius: 10px; cursor: pointer; font-weight: 700; color: #1e3a8a;">
+            <input type="checkbox" id="memberIsSecretaryInput" style="width: 20px; height: 20px;">
+            <span>Mark as Secretary (Only one Secretary at a time)</span>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.closeModal('modalMember')">Cancel</button>
+          <button type="submit" class="btn btn-primary">💾 Save Member</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Tab 2 SF Ledger (Add / Edit) -->
+  <div id="modalSfEntry" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title" id="modalSfTitle">🛡️ Record SF Contribution</div>
+        <button class="modal-close-btn" onclick="app.closeModal('modalSfEntry')">×</button>
+      </div>
+      <form onsubmit="app.handleSfSubmit(event)">
+        <input type="hidden" id="sfEditId">
+        <div class="modal-body">
+          <div id="sfErrorBanner" class="form-error-banner"></div>
+          <div class="form-group">
+            <label class="form-label" for="sfMemberSelect">Member Name *</label>
+            <select id="sfMemberSelect" class="form-select" required></select>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="sfDateInput">Meeting Date *</label>
+              <input type="date" id="sfDateInput" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sfAmountInput">Amount (M Maloti) *</label>
+              <div class="money-input-wrap">
+                <span class="money-prefix">M</span>
+                <input type="number" id="sfAmountInput" class="form-input" min="0.01" step="0.01" placeholder="10.00" required>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Payment Method (MUST Choose Cash OR Account) *</label>
+            <input type="hidden" id="sfMethodValue" value="">
+            <div class="choice-toggle-group">
+              <button type="button" class="choice-btn" id="sfBtnCash" onclick="app.setChoice('sfMethod', 'Cash')">💵 Cash</button>
+              <button type="button" class="choice-btn" id="sfBtnAccount" onclick="app.setChoice('sfMethod', 'Account')">🏦 Account</button>
+            </div>
+            <div class="choice-hint" id="sfMethodHint">Please choose Cash or Account (no default selected).</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="sfNotesInput">Notes (Optional)</label>
+            <input type="text" id="sfNotesInput" class="form-input" placeholder="e.g. SF weekly fee">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.closeModal('modalSfEntry')">Cancel</button>
+          <button type="submit" class="btn btn-primary">💾 Save SF Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Tab 3 Savings (Add / Edit) -->
+  <div id="modalSavingsEntry" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title" id="modalSavingsTitle">💰 Record Savings</div>
+        <button class="modal-close-btn" onclick="app.closeModal('modalSavingsEntry')">×</button>
+      </div>
+      <form onsubmit="app.handleSavingsSubmit(event)">
+        <input type="hidden" id="savEditId">
+        <div class="modal-body">
+          <div id="savErrorBanner" class="form-error-banner"></div>
+          <div class="form-group">
+            <label class="form-label" for="savMemberSelect">Member Name *</label>
+            <select id="savMemberSelect" class="form-select" required></select>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="savDateInput">Meeting Date *</label>
+              <input type="date" id="savDateInput" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="savAmountInput">Amount Saved (M Maloti) *</label>
+              <div class="money-input-wrap">
+                <span class="money-prefix">M</span>
+                <input type="number" id="savAmountInput" class="form-input" min="0.01" step="0.01" placeholder="100.00" required>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Payment Method (MUST Choose Cash OR Account) *</label>
+            <input type="hidden" id="savMethodValue" value="">
+            <div class="choice-toggle-group">
+              <button type="button" class="choice-btn" id="savBtnCash" onclick="app.setChoice('savMethod', 'Cash')">💵 Cash</button>
+              <button type="button" class="choice-btn" id="savBtnAccount" onclick="app.setChoice('savMethod', 'Account')">🏦 Account</button>
+            </div>
+            <div class="choice-hint" id="savMethodHint">Please choose Cash or Account (no default selected).</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.closeModal('modalSavingsEntry')">Cancel</button>
+          <button type="submit" class="btn btn-primary">💾 Save Savings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Tab 4 SF Payout Book (Add / Edit) -->
+  <div id="modalSfPayout" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title" id="modalSfPayoutTitle">🎁 Record Social Fund Payout</div>
+        <button class="modal-close-btn" onclick="app.closeModal('modalSfPayout')">×</button>
+      </div>
+      <form onsubmit="app.handleSfPayoutSubmit(event)">
+        <input type="hidden" id="sfpEditId">
+        <div class="modal-body">
+          <div id="sfpErrorBanner" class="form-error-banner"></div>
+          <div class="form-group">
+            <label class="form-label" for="sfpMemberSelect">Member Name *</label>
+            <select id="sfpMemberSelect" class="form-select" required></select>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="sfpDateInput">Date *</label>
+              <input type="date" id="sfpDateInput" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sfpAmountInput">Amount (M Maloti) *</label>
+              <div class="money-input-wrap">
+                <span class="money-prefix">M</span>
+                <input type="number" id="sfpAmountInput" class="form-input" min="0.01" step="0.01" placeholder="150.00" required>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="sfpReasonInput">Reason for Payout *</label>
+            <input type="text" id="sfpReasonInput" class="form-input" placeholder="e.g. Bereavement condolence, medical emergency" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Type of Payout (MUST Choose Gift OR Grant) *</label>
+            <input type="hidden" id="sfpTypeValue" value="">
+            <div class="choice-toggle-group">
+              <button type="button" class="choice-btn" id="sfpBtnGift" onclick="app.setChoice('sfpType', 'Gift')">🎁 Gift</button>
+              <button type="button" class="choice-btn" id="sfpBtnGrant" onclick="app.setChoice('sfpType', 'Grant')">🤝 Grant</button>
+            </div>
+            <div class="choice-hint" id="sfpTypeHint">Please choose Gift or Grant (no default selected).</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Payment Method (MUST Choose Cash OR Account) *</label>
+            <input type="hidden" id="sfpMethodValue" value="">
+            <div class="choice-toggle-group">
+              <button type="button" class="choice-btn" id="sfpBtnCash" onclick="app.setChoice('sfpMethod', 'Cash')">💵 Cash</button>
+              <button type="button" class="choice-btn" id="sfpBtnAccount" onclick="app.setChoice('sfpMethod', 'Account')">🏦 Account</button>
+            </div>
+            <div class="choice-hint" id="sfpMethodHint">Please choose Cash or Account (no default selected).</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.closeModal('modalSfPayout')">Cancel</button>
+          <button type="submit" class="btn btn-accent">💾 Save SF Payout</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Tab 5 Fines Due Ledger (Add / Edit) -->
+  <div id="modalFine" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title" id="modalFineTitle">⚠️ Record Fine</div>
+        <button class="modal-close-btn" onclick="app.closeModal('modalFine')">×</button>
+      </div>
+      <form onsubmit="app.handleFineSubmit(event)">
+        <input type="hidden" id="fineEditId">
+        <div class="modal-body">
+          <div id="fineErrorBanner" class="form-error-banner"></div>
+          <div class="form-group">
+            <label class="form-label" for="fineMemberSelect">Member Name *</label>
+            <select id="fineMemberSelect" class="form-select" required></select>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="fineDateInput">Date *</label>
+              <input type="date" id="fineDateInput" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="fineAmountInput">Amount (M Maloti) *</label>
+              <div class="money-input-wrap">
+                <span class="money-prefix">M</span>
+                <input type="number" id="fineAmountInput" class="form-input" min="0.01" step="0.01" placeholder="10.00" required>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="fineTypeInput">Type of Fine *</label>
+            <input type="text" id="fineTypeInput" class="form-input" list="fineTypeSuggestions" placeholder="e.g. Late arrival, Phone rang in meeting" required>
+            <datalist id="fineTypeSuggestions">
+              <option value="Late arrival (Ho fihla morao)">
+              <option value="Phone rang in meeting (Mohala o llile)">
+              <option value="Absent without apology (Ho ba sieo)">
+              <option value="Left meeting early (Ho tloha pele ho nako)">
+            </datalist>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Fine Status (MUST Choose Paid OR Not Paid) *</label>
+            <input type="hidden" id="fineStatusValue" value="">
+            <div class="choice-toggle-group">
+              <button type="button" class="choice-btn" id="fineBtnPaid" onclick="app.setChoice('fineStatus', 'Paid')">✅ Paid</button>
+              <button type="button" class="choice-btn" id="fineBtnUnpaid" onclick="app.setChoice('fineStatus', 'Not Paid')">⏳ Not Paid</button>
+            </div>
+            <div class="choice-hint" id="fineStatusHint">Please choose Paid or Not Paid (no default selected).</div>
+          </div>
+
+          <div id="finePaidFields" style="display: none; flex-direction: column; gap: 12px; background: #f8fafc; border: 1px solid var(--border); padding: 12px; border-radius: 10px;">
+            <div class="form-group">
+              <label class="form-label" for="finePaidDateInput">Date Paid *</label>
+              <input type="date" id="finePaidDateInput" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Payment Method (MUST Choose Cash OR Account when Paid) *</label>
+              <input type="hidden" id="fineMethodValue" value="">
+              <div class="choice-toggle-group">
+                <button type="button" class="choice-btn" id="fineBtnCash" onclick="app.setChoice('fineMethod', 'Cash')">💵 Cash</button>
+                <button type="button" class="choice-btn" id="fineBtnAccount" onclick="app.setChoice('fineMethod', 'Account')">🏦 Account</button>
+              </div>
+              <div class="choice-hint" id="fineMethodHint">Please choose Cash or Account.</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.closeModal('modalFine')">Cancel</button>
+          <button type="submit" class="btn btn-primary">💾 Save Fine</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Tab 6 Loan Disbursement (Add / Edit) -->
+  <div id="modalLoan" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title" id="modalLoanTitle">🤝 Disburse New Loan</div>
+        <button class="modal-close-btn" onclick="app.closeModal('modalLoan')">×</button>
+      </div>
+      <form onsubmit="app.handleLoanSubmit(event)">
+        <input type="hidden" id="loanEditId">
+        <div class="modal-body">
+          <div id="loanErrorBanner" class="form-error-banner"></div>
+          <div class="form-group">
+            <label class="form-label" for="loanMemberSelect">Member Name *</label>
+            <select id="loanMemberSelect" class="form-select" required></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="loanReasonInput">Reason for Loan *</label>
+            <input type="text" id="loanReasonInput" class="form-input" placeholder="e.g. Small shop grocery stock" required>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="loanDateDisbursedInput">Date Disbursed *</label>
+              <input type="date" id="loanDateDisbursedInput" class="form-input" required oninput="app.updateLoanDueLimitAndCalc()">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="loanDueDateInput">Due Date (Max 3 Months) *</label>
+              <input type="date" id="loanDueDateInput" class="form-input" required oninput="app.updateLoanDueLimitAndCalc()">
+              <span class="choice-hint" id="loanDueLimitHint">Max 3 months from disbursed date.</span>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="loanOutstandingInput">Outstanding Amount (M Maloti) *</label>
+              <div class="money-input-wrap">
+                <span class="money-prefix">M</span>
+                <input type="number" id="loanOutstandingInput" class="form-input" min="0.01" step="0.01" placeholder="500.00" required oninput="app.updateLoanDueLimitAndCalc()">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="loanInterestInput">
+                Interest Owed (M Maloti) *
+                <button type="button" class="btn btn-outline btn-sm" style="min-height: 24px; padding: 2px 8px; font-size: 11px; margin-left: 4px;" onclick="app.fillTenPercentInterest()">10%</button>
+              </label>
+              <div class="money-input-wrap">
+                <span class="money-prefix">M</span>
+                <input type="number" id="loanInterestInput" class="form-input" min="0" step="0.01" value="0" required oninput="app.updateLoanDueLimitAndCalc()">
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group" id="loanInitialPaidGroup">
+              <label class="form-label" for="loanAmountPaidInput">Amount Paid (M Maloti)</label>
+              <div class="money-input-wrap">
+                <span class="money-prefix">M</span>
+                <input type="number" id="loanAmountPaidInput" class="form-input" min="0" step="0.01" value="0" oninput="app.updateLoanDueLimitAndCalc()">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="loanTxDateInput">Transaction Date *</label>
+              <input type="date" id="loanTxDateInput" class="form-input" required>
+            </div>
+          </div>
+
+          <div class="calc-preview-box">
+            <div class="calc-row">
+              <span>Total Outstanding (Outstanding + Interest):</span>
+              <strong id="loanCalcTotalOutstanding">M 0.00</strong>
+            </div>
+            <div class="calc-row total">
+              <span>Balance (Total Outstanding − Amount Paid):</span>
+              <strong id="loanCalcBalance">M 0.00</strong>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Disbursement Method (MUST Choose Cash OR Account) *</label>
+            <input type="hidden" id="loanMethodValue" value="">
+            <div class="choice-toggle-group">
+              <button type="button" class="choice-btn" id="loanBtnCash" onclick="app.setChoice('loanMethod', 'Cash')">💵 Cash</button>
+              <button type="button" class="choice-btn" id="loanBtnAccount" onclick="app.setChoice('loanMethod', 'Account')">🏦 Account</button>
+            </div>
+            <div class="choice-hint" id="loanMethodHint">Please choose Cash or Account (no default selected).</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.closeModal('modalLoan')">Cancel</button>
+          <button type="submit" class="btn btn-primary">💾 Save Loan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Tab 6 Record Loan Repayment -->
+  <div id="modalLoanRepay" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">💳 Record Loan Repayment</div>
+        <button class="modal-close-btn" onclick="app.closeModal('modalLoanRepay')">×</button>
+      </div>
+      <form onsubmit="app.handleLoanRepaySubmit(event)">
+        <input type="hidden" id="repayLoanId">
+        <div class="modal-body">
+          <div id="repayErrorBanner" class="form-error-banner"></div>
+          <div class="calc-preview-box">
+            <div class="calc-row"><span>Borrower:</span><strong id="repayMemberDisplay">—</strong></div>
+            <div class="calc-row"><span>Total Outstanding:</span><strong id="repayTotalDisplay">M 0.00</strong></div>
+            <div class="calc-row total"><span>Remaining Balance:</span><strong id="repayBalanceDisplay">M 0.00</strong></div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="repayAmountInput">Repayment Amount (M Maloti) *</label>
+              <div class="money-input-wrap">
+                <span class="money-prefix">M</span>
+                <input type="number" id="repayAmountInput" class="form-input" min="0.01" step="0.01" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="repayDateInput">Transaction Date *</label>
+              <input type="date" id="repayDateInput" class="form-input" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Payment Method (MUST Choose Cash OR Account) *</label>
+            <input type="hidden" id="repayMethodValue" value="">
+            <div class="choice-toggle-group">
+              <button type="button" class="choice-btn" id="repayBtnCash" onclick="app.setChoice('repayMethod', 'Cash')">💵 Cash</button>
+              <button type="button" class="choice-btn" id="repayBtnAccount" onclick="app.setChoice('repayMethod', 'Account')">🏦 Account</button>
+            </div>
+            <div class="choice-hint" id="repayMethodHint">Please choose Cash or Account (no default selected).</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.closeModal('modalLoanRepay')">Cancel</button>
+          <button type="submit" class="btn btn-secondary">💾 Record Repayment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Scripts -->
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
