@@ -1,13 +1,27 @@
 workflows:
-  android-debug:
-    name: Mokhatlo Android Debug
-    max_build_duration: 60
+  inspect-mokhatlo:
+    name: Inspect Mokhatlo Project
+    max_build_duration: 15
 
     scripts:
-      - name: Build Android APK
+      - name: Identify project framework
         script: |
-          chmod +x ./gradlew
-          ./gradlew assembleDebug
+          echo "=== PROJECT ROOT ==="
+          pwd
 
-    artifacts:
-      - app/build/outputs/apk/debug/*.apk
+          echo "=== ROOT FILES ==="
+          ls -la
+
+          echo "=== PROJECT CONFIGURATION FILES ==="
+          find . -maxdepth 3 -type f \
+            \( -name "package.json" \
+            -o -name "pubspec.yaml" \
+            -o -name "gradlew" \
+            -o -name "build.gradle" \
+            -o -name "vite.config.*" \
+            -o -name "capacitor.config.*" \
+            -o -name "index.html" \) \
+            -not -path "*/node_modules/*" \
+            -print
+
+          echo "=== INSPECTION COMPLETE ==="
