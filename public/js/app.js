@@ -357,8 +357,13 @@ const app = (function () {
     const selectedDate = dateInput ? dateInput.value : todayStr();
     const showMode = document.getElementById('sfShowMode')?.value || 'all';
 
-    // Compute per-day totals
-    const dayTotalMap = new Map();
+    const memberRunningMap = new Map();
+    const runningTotals = new Map();
+    [...entries].sort((a, b) => a.date.localeCompare(b.date)).forEach((e) => {
+      const next = (runningTotals.get(e.member_id) || 0) + (Number(e.amount) || 0);
+      runningTotals.set(e.member_id, next);
+      memberRunningMap.set(e.id, next);
+    });
     let totalAll = 0;
     let totalCash = 0;
     let totalAccount = 0;
@@ -367,7 +372,6 @@ const app = (function () {
       totalAll += amt;
       if (e.method === 'Cash') totalCash += amt;
       else totalAccount += amt;
-      dayTotalMap.set(e.date, (dayTotalMap.get(e.date) || 0) + amt);
     });
 
     const selectedDayEntries = entries.filter((e) => e.date === selectedDate);
@@ -399,7 +403,7 @@ const app = (function () {
         <td><strong>${escapeHtml(e.member_name)}</strong></td>
         <td class="money money-in">${formatM(e.amount)}</td>
         <td><span class="badge ${e.method === 'Cash' ? 'badge-cash' : 'badge-account'}">${e.method === 'Cash' ? '💵 Cash' : '🏦 Account'}</span></td>
-        <td class="money">${formatM(dayTotalMap.get(e.date) || 0)}</td>
+                <td class="money">${formatM(memberRunningMap.get(e.id) || 0)}</td>
         <td style="font-size:13px; color:var(--text-muted);">${escapeHtml(e.notes || '—')}</td>
         <td>
           ${isSec ? `
@@ -432,8 +436,14 @@ const app = (function () {
     const selectedDate = dateInput ? dateInput.value : todayStr();
     const showMode = document.getElementById('savShowMode')?.value || 'all';
 
-    const dayTotalMap = new Map();
     const memberTotalMap = new Map();
+        const memberRunningMap = new Map();
+    const runningTotals = new Map();
+    [...entries].sort((a, b) => a.date.localeCompare(b.date)).forEach((s) => {
+      const next = (runningTotals.get(s.member_id) || 0) + (Number(s.amount) || 0);
+      runningTotals.set(s.member_id, next);
+      memberRunningMap.set(s.id, next);
+    });
     let totalAll = 0;
     let totalCash = 0;
     let totalAccount = 0;
@@ -443,7 +453,6 @@ const app = (function () {
       totalAll += amt;
       if (s.method === 'Cash') totalCash += amt;
       else totalAccount += amt;
-      dayTotalMap.set(s.date, (dayTotalMap.get(s.date) || 0) + amt);
       const cur = memberTotalMap.get(s.member_id) || { total: 0, cash: 0, account: 0 };
       cur.total += amt;
       if (s.method === 'Cash') cur.cash += amt;
@@ -489,7 +498,7 @@ const app = (function () {
           <td><strong>${escapeHtml(s.member_name)}</strong></td>
           <td class="money money-in">${formatM(s.amount)}</td>
           <td><span class="badge ${s.method === 'Cash' ? 'badge-cash' : 'badge-account'}">${s.method === 'Cash' ? '💵 Cash' : '🏦 Account'}</span></td>
-          <td class="money">${formatM(dayTotalMap.get(s.date) || 0)}</td>
+          <td class="money">${formatM(memberRunningMap.get(s.id) || 0)}</td>
           <td class="money" style="color:var(--primary);">${formatM(mt.total)}</td>
           <td>
             ${isSec ? `
