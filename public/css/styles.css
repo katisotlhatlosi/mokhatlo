@@ -888,6 +888,19 @@ button:disabled {
   justify-content: flex-end;
   gap: 10px;
 }
+.modal-card form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.modal-header, .modal-footer {
+  flex-shrink: 0;
+}
+.modal-body {
+  flex: 1;
+  min-height: 0;
+}
 
 /* Toasts */
 .toast-container {
