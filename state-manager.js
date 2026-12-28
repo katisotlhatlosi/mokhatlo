@@ -393,35 +393,39 @@ function computeCashbooks(state) {
   // Rule: Only Cash transactions from SF Ledger go to Cash-In.
   // Only Cash payouts from SF Payout Book go to Cash-Out.
   // Account transactions from SF are also auto-recorded here with contrasting colour.
-  const sfEvents = [];
+
+
+  const sfGroups = new Map();
+  const addSfGroup = (date, method, kind, amount) => {
+    const key = `${date}|${method}|${kind}`;
+    if (!sfGroups.has(key)) sfGroups.set(key, { date, method, kind, amount: 0, count: 0 });
+    const g = sfGroups.get(key);
+    g.amount = round2(g.amount + round2(amount));
+    g.count += 1;
+  };
   (state.sf_ledger || []).forEach((e) => {
-    sfEvents.push({
-      id: `sfcb_in_${e.id}`,
-      source_tab: '2. SF Ledger',
-      source_id: e.id,
-      date: e.date,
-      sort_ts: e.created_at || `${e.date}T00:00:00Z`,
-      direction: 'in',
-      method: e.method,
-      amount: round2(e.amount),
-      description: `SF Contribution — ${e.member_name}${e.notes ? ` (${e.notes})` : ''}`,
-    });
+    const isRepay = /repay|payback|pay back/i.test(e.notes || '');
+    addSfGroup(e.date, e.method, isRepay ? 'repay' : 'contrib', e.amount);
   });
-
   (state.sf_payout_ledger || []).forEach((p) => {
-    sfEvents.push({
-      id: `sfcb_out_${p.id}`,
-      source_tab: '4. SF Payout Book',
-      source_id: p.id,
-      date: p.date,
-      sort_ts: p.created_at || `${p.date}T00:00:01Z`,
-      direction: 'out',
-      method: p.method,
-      amount: round2(p.amount),
-      description: `SF Payout (${p.payout_type}) — ${p.member_name}: ${p.reason}`,
-    });
+    addSfGroup(p.date, p.method, 'payout', p.amount);
   });
-
+  const sfLabels = {
+    contrib: ['Total SF Contributions', 'in', '2. SF Ledger'],
+    repay: ['Total SF Repayments', 'in', '2. SF Ledger'],
+    payout: ['Total SF Payouts', 'out', '4. SF Payout Book'],
+  };
+  const sfOrder = { contrib: 1, repay: 2, payout: 3 };
+  const sfEvents = Array.from(sfGroups.values()).map((g) => ({
+    id: `sfcb_${g.date}_${g.method}_${g.kind}`,
+    source_tab: sfLabels[g.kind][2],
+    date: g.date,
+    sort_ts: `${g.date}T00:00:0${sfOrder[g.kind]}Z`,
+    direction: sfLabels[g.kind][1],
+    method: g.method,
+    amount: g.amount,
+    description: `${sfLabels[g.kind][0]} (${g.count} ${g.count === 1 ? 'entry' : 'entries'})`,
+  }));
   sfEvents.sort((a, b) => a.date.localeCompare(b.date) || a.sort_ts.localeCompare(b.sort_ts));
 
   let sfCashBalance = 0;
