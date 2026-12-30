@@ -327,16 +327,17 @@
         <div class="card-header">
           <div>
             <div class="card-title">📖 7. Social Fund Cashbook</div>
-            <div class="card-subtitle">Auto-filled from Tab 2 (SF Ledger) and Tab 4 (SF Payout Book). Cash changes Cash-In/Cash-Out; Account rows appear in contrasting violet colour.</div>
+            <div class="card-subtitle">Cash transactions only, summarized per sitting from the SF Ledger and SF Payout Book. Account transactions appear in Tab 9. SF Account and Combined Pool totals remain visible above.</div>
           </div>
-          <span class="badge badge-cash">🔒 Auto-Filled Only</span>
+          <span class="badge badge-cash">🔒 Auto-Filled + Manual</span>
         </div>
 
         <div class="auto-fill-banner">
-          ℹ️ <span>Read-Only Auto-Filled Book: Direct typing is disabled. Only <strong>Cash</strong> entries change Cash-In / Cash-Out & Cash Balance. <strong>Account</strong> entries are highlighted in violet so you can spot Cash vs Account instantly.</span>
+          ℹ️ <span>Auto-filled rows are locked; use Add Manual Entry for adjustments. Only <strong>Cash</strong> transactions appear in this table. <strong>Account</strong> transactions are recorded in Tab 9; the summary above still shows SF Account Balance and Combined SF Pool.</span>
         </div>
 
-        <div class="stats-grid" id="tab7Stats"></div>
+        <div id="tab7ActionArea" style="margin-bottom:12px;"></div>
+          <div class="stats-grid" id="tab7Stats"></div>
 
         <div class="table-wrap">
           <table class="book-table">
@@ -347,7 +348,7 @@
                 <th>Cash / Account</th>
                 <th>Cash-In (M)</th>
                 <th>Cash-Out (M)</th>
-                <th>Running Cash Balance (M)</th>
+                <th>Running Cash Balance (M)</th><th>Actions</th>
               </tr>
             </thead>
             <tbody id="tab7Tbody"></tbody>
@@ -364,14 +365,15 @@
             <div class="card-title">📘 8. Main Fund Cashbook</div>
             <div class="card-subtitle">Auto-filled daily CASH totals from Tab 3 (Savings), Tab 5 (Fines Paid), and Tab 6 (Loan Repayments & Cash Loan Disbursements). No Account transactions.</div>
           </div>
-          <span class="badge badge-cash">💵 Cash Only • Auto-Filled</span>
+          <span class="badge badge-cash">💵 Cash • Auto-Filled + Manual</span>
         </div>
 
         <div class="auto-fill-banner">
-          ℹ️ <span>Read-Only Auto-Filled Book: Only <strong>Cash</strong> transactions from Main Fund appear here, totalled per day. Account transactions go to Tab 9.</span>
+          ℹ️ <span>Auto-filled rows are locked; manual entries are editable. Only <strong>Cash</strong> transactions from Main Fund appear here, totalled per day. Account transactions go to Tab 9.</span>
         </div>
 
-        <div class="stats-grid" id="tab8Stats"></div>
+        <div id="tab8ActionArea" style="margin-bottom:12px;"></div>
+          <div class="stats-grid" id="tab8Stats"></div>
 
         <div class="table-wrap">
           <table class="book-table">
@@ -381,7 +383,7 @@
                 <th>Description</th>
                 <th>Cash-In (M)</th>
                 <th>Cash-Out (M)</th>
-                <th>Running Balance (M)</th>
+                <th>Running Balance (M)</th><th>Actions</th>
               </tr>
             </thead>
             <tbody id="tab8Tbody"></tbody>
@@ -398,14 +400,15 @@
             <div class="card-title">🏦 9. Group Account Cashbook</div>
             <div class="card-subtitle">Auto-filled daily ACCOUNT totals (M-Pesa / Bank) from Savings, Fines Paid, Loan Repayments, Loan Disbursements, SF Contributions, and SF Payouts. No Cash transactions.</div>
           </div>
-          <span class="badge badge-account">🏦 Account Only • Auto-Filled</span>
+          <span class="badge badge-account">🏦 Account • Auto-Filled + Manual</span>
         </div>
 
         <div class="auto-fill-banner">
-          ℹ️ <span>Read-Only Auto-Filled Book: Only <strong>Account</strong> (M-Pesa / Bank) transactions appear here, totalled per day. Physical Cash transactions are excluded.</span>
+          ℹ️ <span>Auto-filled rows are locked; manual entries are editable. Only <strong>Account</strong> (M-Pesa / Bank) transactions appear here, totalled per day. Physical Cash transactions are excluded.</span>
         </div>
 
-        <div class="stats-grid" id="tab9Stats"></div>
+        <div id="tab9ActionArea" style="margin-bottom:12px;"></div>
+          <div class="stats-grid" id="tab9Stats"></div>
 
         <div class="table-wrap">
           <table class="book-table">
@@ -415,7 +418,7 @@
                 <th>Description</th>
                 <th>Cash-In / Account In (M)</th>
                 <th>Cash-Out / Account Out (M)</th>
-                <th>Running Balance (M)</th>
+                <th>Running Balance (M)</th><th>Actions</th>
               </tr>
             </thead>
             <tbody id="tab9Tbody"></tbody>
@@ -756,7 +759,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="app.closeModal('modalSfPayout')">Cancel</button>
-          <button type="submit" class="btn btn-accent">💾 Save SF Payout</button>
+          <button type="submit" class="btn btn-accent">OK</button>
         </div>
       </form>
     </div>
@@ -921,7 +924,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="app.closeModal('modalLoan')">Cancel</button>
-          <button type="submit" class="btn btn-primary">💾 Save Loan</button>
+          <button type="submit" class="btn btn-primary">OK</button>
         </div>
       </form>
     </div>
@@ -974,7 +977,27 @@
     </div>
   </div>
 
-  <!-- Toast Container -->
+    <!-- Manual cashbook form: available only to the Secretary -->
+    <div id="modalManualCashbook" class="modal-overlay">
+      <div class="modal-card">
+        <div class="modal-header"><div class="modal-title" id="manualTitle">Add Manual Entry</div>
+          <button type="button" class="modal-close-btn" onclick="app.closeModal('modalManualCashbook')">×</button></div>
+        <form onsubmit="app.handleManualSubmit(event)">
+          <input type="hidden" id="manualBook"><input type="hidden" id="manualId">
+          <div class="modal-body">
+            <div id="manualError" class="form-error-banner"></div>
+            <div class="form-group"><label class="form-label" for="manualDate">Date</label><input required type="date" id="manualDate" class="form-input"></div>
+            <div class="form-group"><label class="form-label" for="manualDescription">Description</label><input required type="text" id="manualDescription" class="form-input"></div>
+            <div class="form-group"><label class="form-label" for="manualDirection">Cash-In or Cash-Out</label><select id="manualDirection" class="form-select" required><option value="in">Cash-In</option><option value="out">Cash-Out</option></select></div>
+            <div class="form-group"><label class="form-label" for="manualAmount">Amount (M)</label><input required type="number" min="0.01" step="0.01" id="manualAmount" class="form-input"></div>
+            <div class="form-group"><label class="form-label" for="manualMethod">Cash / Account</label><select id="manualMethod" class="form-select" required><option value="Cash">Cash</option><option value="Account">Account</option></select></div>
+            <div class="form-group"><label class="form-label" for="manualNote">Note</label><input type="text" id="manualNote" class="form-input"></div>
+          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-outline" onclick="app.closeModal('modalManualCashbook')">CANCEL</button><button type="submit" class="btn btn-primary">OK</button></div>
+        </form>
+      </div>
+    </div>
+    <!-- Toast Container -->
   <div id="toastContainer" class="toast-container"></div>
 
   <!-- Scripts -->
