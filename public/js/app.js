@@ -660,6 +660,7 @@ const app = (function () {
   // ==================== TAB 7: SOCIAL FUND CASHBOOK (AUTO-FILLED) ====================
 
   function renderTab7SfCashbook(state) {
+    renderActionButton('tab7ActionArea', '+ Add Manual Entry', 'app.openManualModal(7)');
     const cb = state.cashbooks || {};
     const rows = cb.sf_cashbook || [];
     const totals = cb.totals || {};
@@ -672,7 +673,7 @@ const app = (function () {
 
     const tbody = document.getElementById('tab7Tbody');
     if (rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No Social Fund entries yet. Add entries in Tab 2 or Tab 4 to auto-fill.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No Social Fund entries yet. Add entries in Tab 2 or Tab 4 to auto-fill.</td></tr>`;
       return;
     }
 
@@ -691,6 +692,7 @@ const app = (function () {
           <td class="money ${r.cash_in > 0 ? 'money-in' : ''}">${r.cash_in > 0 ? formatM(r.cash_in) : '—'}</td>
           <td class="money ${r.cash_out > 0 ? 'money-out' : ''}">${r.cash_out > 0 ? formatM(r.cash_out) : '—'}</td>
           <td class="money ${r.balance < 0 ? 'money-neg' : ''}">${formatM(r.balance)}</td>
+        <td>${manualActions(7, r)}</td>
         </tr>
       `;
     }).join('');
@@ -699,6 +701,7 @@ const app = (function () {
   // ==================== TAB 8: MAIN FUND CASHBOOK (AUTO-FILLED) ====================
 
   function renderTab8MfCashbook(state) {
+    renderActionButton('tab8ActionArea', '+ Add Manual Entry', 'app.openManualModal(8)');
     const cb = state.cashbooks || {};
     const rows = cb.mf_cashbook || [];
     const totals = cb.totals || {};
@@ -711,7 +714,7 @@ const app = (function () {
 
     const tbody = document.getElementById('tab8Tbody');
     if (rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No Cash transactions in Savings, Fines, or Loans yet.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No Cash transactions in Savings, Fines, or Loans yet.</td></tr>`;
       return;
     }
 
@@ -722,6 +725,7 @@ const app = (function () {
         <td class="money ${r.cash_in > 0 ? 'money-in' : ''}">${r.cash_in > 0 ? formatM(r.cash_in) : '—'}</td>
         <td class="money ${r.cash_out > 0 ? 'money-out' : ''}">${r.cash_out > 0 ? formatM(r.cash_out) : '—'}</td>
         <td class="money ${r.balance < 0 ? 'money-neg' : ''}">${formatM(r.balance)}</td>
+        <td>${manualActions(8, r)}</td>
       </tr>
     `).join('');
   }
@@ -729,6 +733,7 @@ const app = (function () {
   // ==================== TAB 9: GROUP ACCOUNT CASHBOOK (AUTO-FILLED) ====================
 
   function renderTab9GroupAccountCashbook(state) {
+    renderActionButton('tab9ActionArea', '+ Add Manual Entry', 'app.openManualModal(9)');
     const cb = state.cashbooks || {};
     const rows = cb.group_account_cashbook || [];
     const totals = cb.totals || {};
@@ -741,7 +746,7 @@ const app = (function () {
 
     const tbody = document.getElementById('tab9Tbody');
     if (rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No Account (M-Pesa / Bank) transactions recorded yet.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No Account (M-Pesa / Bank) transactions recorded yet.</td></tr>`;
       return;
     }
 
@@ -752,10 +757,62 @@ const app = (function () {
         <td class="money ${r.cash_in > 0 ? 'money-in' : ''}">${r.cash_in > 0 ? formatM(r.cash_in) : '—'}</td>
         <td class="money ${r.cash_out > 0 ? 'money-out' : ''}">${r.cash_out > 0 ? formatM(r.cash_out) : '—'}</td>
         <td class="money ${r.balance < 0 ? 'money-neg' : ''}">${formatM(r.balance)}</td>
+        <td>${manualActions(9, r)}</td>
       </tr>
     `).join('');
   }
 
+  function manualActions(book, row) {
+    if (!row.manual) return '<span class="badge badge-inactive" title="Auto-filled - edit in source tab">🔒 Auto-filled - edit in source tab</span>';
+    if (!BookApi.isSecretary() || (book === 9 && String(row.id).startsWith('sf_account_'))) {
+      return '<span class="badge badge-account">Manual entry</span>';
+    }
+    const id = escapeHtml(row.id);
+    return `<div class="action-cell"><button type="button" class="btn btn-outline btn-sm" onclick="app.openManualModal(${book}, '${id}')">Edit</button><button type="button" class="btn btn-danger btn-sm" onclick="app.deleteManual(${book}, '${id}')">Delete</button></div>`;
+  }
+  function openManualModal(book, id = '') {
+    if (!BookApi.isSecretary() || ![7, 8, 9].includes(Number(book))) return;
+    const entry = id ? (BookApi.getState()?.manual_cashbook_entries || []).find(e => e.id === id && e.book === Number(book)) : null;
+    if (id && !entry) return;
+    document.getElementById('manualTitle').textContent = entry ? 'Edit Manual Entry' : 'Add Manual Entry';
+    document.getElementById('manualBook').value = book;
+    document.getElementById('manualId').value = entry?.id || '';
+    document.getElementById('manualDate').value = entry?.date || todayStr();
+    document.getElementById('manualDescription').value = entry?.description || '';
+    document.getElementById('manualDirection').value = entry?.direction || 'in';
+    document.getElementById('manualAmount').value = entry?.amount || '';
+    const method = document.getElementById('manualMethod');
+    method.value = book === 9 ? 'Account' : 'Cash';
+    method.disabled = true;
+    document.getElementById('manualNote').value = entry?.note || '';
+    setBannerError('manualError', '');
+    openModal('modalManualCashbook');
+  }
+  async function handleManualSubmit(e) {
+    e.preventDefault();
+    const book = Number(document.getElementById('manualBook').value);
+    const id = document.getElementById('manualId').value;
+    const payload = {
+      date: document.getElementById('manualDate').value,
+      description: document.getElementById('manualDescription').value.trim(),
+      direction: document.getElementById('manualDirection').value,
+      amount: Number(document.getElementById('manualAmount').value),
+      method: document.getElementById('manualMethod').value,
+      note: document.getElementById('manualNote').value.trim(),
+    };
+    try {
+      if (id) await BookApi.updateManualEntry(book, id, payload);
+      else await BookApi.addManualEntry(book, payload);
+      closeModal('modalManualCashbook');
+      renderCurrentTab();
+      showToast(id ? 'Manual entry updated.' : 'Manual entry saved.', 'success');
+    } catch (err) { setBannerError('manualError', err.message); }
+  }
+  async function deleteManual(book, id) {
+    if (!BookApi.isSecretary() || !confirm('Delete this manual entry?')) return;
+    try { await BookApi.deleteManualEntry(book, id); renderCurrentTab(); showToast('Manual entry deleted.', 'success'); }
+    catch (err) { showToast(err.message, 'error'); }
+  }
   // ==================== TAB 10: LOG OF ALL RECORDS ====================
 
   function clearLogFilters() {
@@ -1169,6 +1226,7 @@ const app = (function () {
         showToast('SF payout recorded.', 'success');
       }
       closeModal('modalSfPayout');
+      renderCurrentTab();
     } catch (err) {
       setBannerError('sfpErrorBanner', err.message);
     }
@@ -1393,6 +1451,7 @@ const app = (function () {
         showToast('Loan disbursed and recorded.', 'success');
       }
       closeModal('modalLoan');
+      renderCurrentTab();
     } catch (err) {
       setBannerError('loanErrorBanner', err.message);
     }
@@ -1493,5 +1552,6 @@ const app = (function () {
     handleLoanRepaySubmit,
     deleteLoan,
     clearLogFilters,
+    openManualModal, handleManualSubmit, deleteManual,
   };
 })();

@@ -152,6 +152,9 @@ const BookApi = (function () {
     loginMember,
     logout,
     connectRealtime,
+    addManualEntry: (book, payload) => apiRequest(`/api/cashbooks/${book}/manual`, 'POST', payload),
+    updateManualEntry: (book, id, payload) => apiRequest(`/api/cashbooks/${book}/manual/${encodeURIComponent(id)}`, 'PUT', payload),
+    deleteManualEntry: (book, id) => apiRequest(`/api/cashbooks/${book}/manual/${encodeURIComponent(id)}`, 'DELETE'),
     // CRUD helpers
     changePin: (currentPin, newPin) => apiRequest('/api/auth/change-pin', 'POST', { currentPin, newPin }),
     addMember: (payload) => apiRequest('/api/members', 'POST', payload),
