@@ -38,6 +38,7 @@
         </div>
 
         <div class="auth-status-bar">
+          <button type="button" class="btn btn-outline btn-sm" onclick="app.openChairModal()">Chairperson Controls</button>
           <div id="authRolePill" class="role-pill view-only">
             🔒 View Only - Secretary can edit
           </div>
@@ -70,6 +71,18 @@
 
   <!-- Main Content -->
   <main class="main-content">
+    <section class="card" aria-label="Meeting status and obligations">
+      <div class="card-header"><div><div class="card-title" id="meetingStatusTitle">Meeting Closed</div>
+        <div class="card-subtitle" id="meetingStatusText">Chairperson must start the meeting to unlock Secretary editing.</div></div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="app.openChairModal()">Meeting Controls</button>
+      </div>
+      <div id="meetingObligationsPanel" style="display:none">
+        <h3 style="margin-bottom:10px;font-size:15px">Outstanding amounts for this sitting (M)</h3>
+        <div class="table-wrap"><table class="book-table"><thead><tr><th>Member</th><th>SF Due</th><th>Unpaid Fines</th><th>Loan Balance</th><th>Total Due</th></tr></thead>
+          <tbody id="meetingObligationsBody"></tbody></table></div>
+      </div>
+    </section>
+
 
     <!-- Global View-Only Notice (shown on Tabs 1-9 when not logged in as Secretary) -->
     <div id="globalViewOnlyBanner" class="view-only-banner">
@@ -485,6 +498,34 @@
 
   <!-- ==================== MODALS ==================== -->
 
+  <!-- Chairperson meeting controls -->
+  <div id="modalChair" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header"><div class="modal-title">Chairperson Meeting Controls</div>
+        <button type="button" class="modal-close-btn" onclick="app.closeModal('modalChair')">×</button></div>
+      <div class="modal-body">
+        <div id="chairError" class="form-error-banner"></div>
+        <div id="chairLoginSection">
+          <form onsubmit="app.handleChairLogin(event)">
+            <div class="form-group"><label class="form-label" for="chairPin">Chairperson PIN</label>
+              <input type="password" id="chairPin" class="form-input" required autocomplete="current-password"></div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline" onclick="app.closeModal('modalChair')">CANCEL</button>
+              <button type="submit" class="btn btn-primary">Unlock Chairperson Controls</button></div>
+          </form>
+        </div>
+        <div id="chairActionSection" style="display:none;flex-direction:column;gap:12px">
+          <div class="form-group"><label class="form-label" for="chairMeetingDate">Meeting Date</label>
+            <input type="date" id="chairMeetingDate" class="form-input"></div>
+          <button type="button" id="chairStartBtn" class="btn btn-secondary" onclick="app.handleStartMeeting()">Start Meeting</button>
+          <button type="button" id="chairEndBtn" class="btn btn-danger" onclick="app.handleEndMeeting()">End Meeting and Lock Editing</button>
+          <div class="form-group"><label class="form-label" for="chairOldPin">Current Chairperson PIN</label><input type="password" id="chairOldPin" class="form-input"></div>
+          <div class="form-group"><label class="form-label" for="chairNewPin">New Chairperson PIN (at least 4 characters)</label><input type="password" id="chairNewPin" minlength="4" class="form-input"></div>
+          <button type="button" class="btn btn-outline" onclick="app.handleChairPinChange()">Change Chairperson PIN</button>
+          <button type="button" class="btn btn-outline" onclick="app.closeModal('modalChair')">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <!-- Modal: Login (Secretary PIN or Member Name/Phone) -->
   <div id="modalLogin" class="modal-overlay">
     <div class="modal-card">
@@ -508,7 +549,7 @@
         <form id="formLoginSecretary" onsubmit="app.handleSecretaryLogin(event)" style="display: flex; flex-direction: column; gap: 12px;">
           <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 10px 12px; font-size: 13px; color: #065f46;">
             Designated Secretary in Register: <strong id="loginSecretaryNameDisplay">—</strong><br>
-            <small>Enter Secretary PIN to unlock Add / Edit / Delete across Tabs 1–6. (Default PIN: <code>1234</code>)</small>
+            <small>Enter Secretary PIN to edit during an active meeting. (Default PIN: <code>1234</code>)</small>
           </div>
           <div class="form-group">
             <label class="form-label" for="loginSecretaryPin">Secretary PIN / Password</label>
