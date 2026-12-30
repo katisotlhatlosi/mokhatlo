@@ -227,6 +227,7 @@ const app = (function () {
   function renderAll(state, session) {
     if (!state) return;
     renderHeader(state, session);
+    renderMeeting(state, session);
     renderCurrentTab();
   }
 
@@ -242,12 +243,18 @@ const app = (function () {
 
     if (isSec) {
       rolePill.className = 'role-pill secretary';
-      rolePill.textContent = `✍️ ${session.memberName} (Secretary • Edit Mode)`;
+      rolePill.textContent = `✍️ ${session.memberName} (Secretary • ${BookApi.isSecretary() ? 'Edit Mode' : 'Meeting Closed'})`;
       btnAuth.textContent = '🚪 Log Out';
       btnAuth.className = 'btn btn-outline btn-sm';
       btnAuth.onclick = handleLogout;
       btnPin.style.display = 'inline-flex';
-      if (globalBanner) globalBanner.style.display = 'none';
+      if (globalBanner) { globalBanner.style.display = BookApi.isSecretary() ? 'none' : 'flex'; }
+    } else if (session && session.role === 'chairperson') {
+      rolePill.className = 'role-pill secretary';
+      rolePill.textContent = `${session.memberName} (Chairperson • Meeting Controls)`;
+      btnAuth.textContent = 'Log Out'; btnAuth.className = 'btn btn-outline btn-sm';
+      btnAuth.onclick = handleLogout; btnPin.style.display = 'none';
+      if (globalBanner) globalBanner.style.display = 'flex';
     } else if (session && session.authenticated) {
       rolePill.className = 'role-pill view-only';
       rolePill.textContent = `👁️ ${session.memberName} — View Only - Secretary can edit`;
@@ -267,6 +274,73 @@ const app = (function () {
     }
   }
 
+  function renderMeeting(state, session) {
+    const active = Boolean(state.meeting?.active);
+    const date = state.meeting?.date || '';
+    document.getElementById('meetingStatusTitle').textContent = active ? `Meeting Open: ${date}` : 'Meeting Closed';
+    document.getElementById('meetingStatusText').textContent = active
+      ? 'Secretary editing is unlocked. Outstanding amounts update as payments are saved.'
+      : 'Chairperson must start the meeting to unlock Secretary editing.';
+    const panel = document.getElementById('meetingObligationsPanel');
+    panel.style.display = active ? 'block' : 'none';
+    if (active) {
+      const obligations = state.meeting_obligations || [];
+      document.getElementById('meetingObligationsBody').innerHTML = obligations.map(o => `<tr>
+        <td>${escapeHtml(o.member_name)}</td><td>${formatM(o.sf_due)}</td>
+        <td>${formatM(o.fines_due)}</td><td>${formatM(o.loans_due)}</td>
+        <td class="money">${formatM(o.total_due)}</td></tr>`).join('') || '<tr><td colspan="5">No active members</td></tr>';
+    }
+  }
+  function openChairModal() {
+    const isChair = BookApi.getSession()?.role === 'chairperson';
+    document.getElementById('chairLoginSection').style.display = isChair ? 'none' : 'block';
+    document.getElementById('chairActionSection').style.display = isChair ? 'flex' : 'none';
+    document.getElementById('chairPin').value = '';
+    document.getElementById('chairMeetingDate').value = BookApi.getState()?.meeting?.date || todayStr();
+    setBannerError('chairError', '');
+    updateChairButtons();
+    openModal('modalChair');
+  }
+  function updateChairButtons() {
+    const active = Boolean(BookApi.getState()?.meeting?.active);
+    document.getElementById('chairStartBtn').disabled = active;
+    document.getElementById('chairEndBtn').disabled = !active;
+  }
+  async function handleChairLogin(e) {
+    e.preventDefault();
+    try {
+      await BookApi.loginChairperson(document.getElementById('chairPin').value);
+      document.getElementById('chairLoginSection').style.display = 'none';
+      document.getElementById('chairActionSection').style.display = 'flex';
+      updateChairButtons();
+      showToast('Chairperson controls unlocked.', 'success');
+    } catch (err) { setBannerError('chairError', err.message); }
+  }
+  async function handleStartMeeting() {
+    try {
+      await BookApi.startMeeting(document.getElementById('chairMeetingDate').value);
+      closeModal('modalChair'); renderAll(BookApi.getState(), BookApi.getSession());
+      showToast('Meeting started. Secretary editing is now unlocked.', 'success');
+    } catch (err) { setBannerError('chairError', err.message); }
+  }
+  async function handleEndMeeting() {
+    if (!confirm('End this meeting and lock Secretary editing?')) return;
+    try {
+      await BookApi.endMeeting();
+      closeModal('modalChair'); renderAll(BookApi.getState(), BookApi.getSession());
+      showToast('Meeting ended. Editing locked.', 'success');
+    } catch (err) { setBannerError('chairError', err.message); }
+  }
+  async function handleChairPinChange() {
+    try {
+      await BookApi.changeChairpersonPin(document.getElementById('chairOldPin').value,
+        document.getElementById('chairNewPin').value);
+      document.getElementById('chairOldPin').value = '';
+      document.getElementById('chairNewPin').value = '';
+      setBannerError('chairError', '');
+      showToast('Chairperson PIN changed.', 'success');
+    } catch (err) { setBannerError('chairError', err.message); }
+  }
   function renderActionButton(containerId, label, onClickExpr) {
     const el = document.getElementById(containerId);
     if (!el) return;
@@ -1552,6 +1626,7 @@ const app = (function () {
     handleLoanRepaySubmit,
     deleteLoan,
     clearLogFilters,
+    openChairModal, handleChairLogin, handleStartMeeting, handleEndMeeting, handleChairPinChange,
     openManualModal, handleManualSubmit, deleteManual,
   };
 })();

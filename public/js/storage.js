@@ -31,7 +31,7 @@ const BookApi = (function () {
   }
 
   function isSecretary() {
-    return Boolean(currentSession && currentSession.authenticated && currentSession.role === 'secretary');
+    return Boolean(currentSession && currentSession.authenticated && currentSession.role === 'secretary' && currentState?.meeting?.active);
   }
 
   async function apiRequest(url, method = 'GET', body = null) {
@@ -155,6 +155,15 @@ const BookApi = (function () {
     addManualEntry: (book, payload) => apiRequest(`/api/cashbooks/${book}/manual`, 'POST', payload),
     updateManualEntry: (book, id, payload) => apiRequest(`/api/cashbooks/${book}/manual/${encodeURIComponent(id)}`, 'PUT', payload),
     deleteManualEntry: (book, id) => apiRequest(`/api/cashbooks/${book}/manual/${encodeURIComponent(id)}`, 'DELETE'),
+    loginChairperson: async (pin) => {
+      const json = await apiRequest('/api/auth/login-chairperson', 'POST', { pin });
+      setToken(json.token); currentSession = json.session;
+      if (listeners.onState && currentState) listeners.onState(currentState, currentSession);
+      return json.session;
+    },
+    startMeeting: (date) => apiRequest('/api/meeting/start', 'POST', { date }),
+    endMeeting: () => apiRequest('/api/meeting/end', 'POST', {}),
+    changeChairpersonPin: (currentPin, newPin) => apiRequest('/api/auth/change-chairperson-pin', 'POST', { currentPin, newPin }),
     // CRUD helpers
     changePin: (currentPin, newPin) => apiRequest('/api/auth/change-pin', 'POST', { currentPin, newPin }),
     addMember: (payload) => apiRequest('/api/members', 'POST', payload),
