@@ -752,24 +752,70 @@ function computeCashbooks(state) {
     }
   });
 
-  return {
-    sf_cashbook: sfCashbook,
-    mf_cashbook: mfCashbook,
-    group_account_cashbook: groupAccountCashbook,
+    // Manual records are separate from derived rows; source rows remain immutable.
+    const manual = Array.isArray(state.manual_cashbook_entries) ? state.manual_cashbook_entries : [];
+    const manualRow = (e) => ({
+      id: e.id, date: e.date, description: e.description, method: e.method,
+      direction: e.direction, cash_in: e.direction === 'in' ? e.amount : 0,
+      cash_out: e.direction === 'out' ? e.amount : 0,
+      account_in: e.method === 'Account' && e.direction === 'in' ? e.amount : 0,
+      account_out: e.method === 'Account' && e.direction === 'out' ? e.amount : 0,
+      note: e.note || '', manual: true, source_tab: 'Manual Entry',
+    });
+    const merge = (rows, book) => {
+      const combined = [...rows.map(r => ({ ...r, manual: false })),
+        ...manual.filter(e => e.book === book && (book !== 7 || e.method === 'Cash')).map(manualRow)];
+      combined.sort((a, b) => a.date.localeCompare(b.date) ||
+        Number(Boolean(a.manual)) - Number(Boolean(b.manual)) || a.id.localeCompare(b.id));
+      let balance = 0, accountBalance = 0, incoming = 0, outgoing = 0;
+      for (const r of combined) {
+        // SF Account movements affect account balance, not physical cash balance.
+        const isSfAccount = book === 7 && r.method === 'Account';
+        const inc = isSfAccount ? (r.account_in || r.cash_in || 0) : r.cash_in || 0;
+        const out = isSfAccount ? (r.account_out || r.cash_out || 0) : r.cash_out || 0;
+        if (isSfAccount) {
+          accountBalance = round2(accountBalance + inc - out);
+          r.cash_in = 0; r.cash_out = 0;
+          r.account_in = inc; r.account_out = out;
+        } else {
+          balance = round2(balance + inc - out);
+          incoming = round2(incoming + inc); outgoing = round2(outgoing + out);
+        }
+        r.balance = balance;
+        if (book === 7) r.account_balance = accountBalance;
+      }
+      return { rows: combined, balance, accountBalance, incoming, outgoing };
+    };
+    const sfMerged = merge(sfCashbook.filter(r => r.method === 'Cash'), 7);
+    const mfMerged = merge(mfCashbook, 8);
+    const acctMerged = merge(groupAccountCashbook, 9);
+    // Account-side manual entries in SF book are reflected in the group account book.
+    const sfAccountManual = manual.filter(e => e.book === 7 && e.method === 'Account');
+    if (sfAccountManual.length) {
+      const extras = sfAccountManual.map(e => ({ ...manualRow(e), id: `sf_account_${e.id}` }));
+      const all = [...acctMerged.rows, ...extras].sort((a,b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+      let balance = 0, incoming = 0, outgoing = 0;
+      all.forEach(r => { incoming = round2(incoming + (r.cash_in || 0)); outgoing = round2(outgoing + (r.cash_out || 0)); balance = round2(balance + (r.cash_in || 0) - (r.cash_out || 0)); r.balance = balance; });
+      acctMerged.rows = all; acctMerged.balance = balance; acctMerged.incoming = incoming; acctMerged.outgoing = outgoing;
+    }
+    return {
+      sf_cashbook: sfMerged.rows,
+      mf_cashbook: mfMerged.rows,
+      group_account_cashbook: acctMerged.rows,
     totals: {
-      sf_cash_in: sfTotalCashIn,
-      sf_cash_out: sfTotalCashOut,
-      sf_cash_balance: sfCashBalance,
-      sf_account_in: sfTotalAccountIn,
-      sf_account_out: sfTotalAccountOut,
-      sf_account_balance: sfAccountBalance,
-      sf_total_pool: round2(sfCashBalance + sfAccountBalance),
-      mf_cash_in: mfTotalIn,
-      mf_cash_out: mfTotalOut,
-      mf_cash_balance: mfBalance,
-      account_in: acctTotalIn,
-      account_out: acctTotalOut,
-      account_balance: acctBalance,
+      sf_cash_in: sfMerged.incoming,
+      sf_cash_out: sfMerged.outgoing,
+      sf_cash_balance: sfMerged.balance,
+      sf_account_in: round2(sfTotalAccountIn + sfAccountManual.filter(e => e.direction === 'in').reduce((n,e) => n + e.amount,0)),
+      sf_account_out: round2(sfTotalAccountOut + sfAccountManual.filter(e => e.direction === 'out').reduce((n,e) => n + e.amount,0)),
+      sf_account_balance: round2(sfAccountBalance + sfAccountManual.reduce((n,e) => n + (e.direction === 'in' ? e.amount : -e.amount), 0)),
+      sf_total_pool: round2(sfMerged.balance + sfAccountBalance + sfAccountManual.reduce((n,e) => n + (e.direction === 'in' ? e.amount : -e.amount), 0)),
+      mf_cash_in: mfMerged.incoming,
+      mf_cash_out: mfMerged.outgoing,
+      mf_cash_balance: mfMerged.balance,
+      account_in: acctMerged.incoming,
+      account_out: acctMerged.outgoing,
+      account_balance: acctMerged.balance,
     },
   };
 }
@@ -980,6 +1026,55 @@ class StateManager extends EventEmitter {
     return entry;
   }
 
+    // ==================== MANUAL CASHBOOK ENTRIES ====================
+    validateManualEntry(book, payload) {
+      const bookNum = Number(book);
+      if (![7, 8, 9].includes(bookNum)) throw new Error('Invalid cashbook.');
+      const date = assertValidDate(payload.date, 'Entry date');
+      const description = String(payload.description || '').trim();
+      if (!description) throw new Error('Description is required.');
+      const method = assertValidMethod(payload.method);
+      if ((bookNum === 7 || bookNum === 8) && method !== 'Cash') throw new Error('SF and Main Fund cashbooks require Cash.');
+      if (bookNum === 9 && method !== 'Account') throw new Error('Group Account cashbook requires Account.');
+      if (!['in', 'out'].includes(payload.direction)) throw new Error('Choose Cash-In or Cash-Out.');
+      const amount = assertPositiveAmount(payload.amount);
+      return { book: bookNum, date, description, method, direction: payload.direction,
+        amount, note: String(payload.note || '').trim() };
+    }
+    addManualEntry(token, book, payload) {
+      const sess = this.assertSecretary(token);
+      const entry = { id: `manual_${crypto.randomBytes(8).toString('hex')}`,
+        ...this.validateManualEntry(book, payload), created_at: new Date().toISOString() };
+      if (!Array.isArray(this.state.manual_cashbook_entries)) this.state.manual_cashbook_entries = [];
+      this.state.manual_cashbook_entries.push(entry);
+      this.addAuditLog({ tab: `${entry.book}. ${entry.book === 7 ? 'SF Cashbook' : entry.book === 8 ? 'Main Fund Cashbook' : 'Group Account Cashbook'}`,
+        action: 'Add', whatChanged: `Added manual entry: ${entry.description}`, oldValue: '—',
+        newValue: `${entry.date} | ${entry.method} | ${entry.direction} | ${formatM(entry.amount)} | ${entry.note}`,
+        who: `${sess.memberName} (Secretary)` });
+      this.saveToFile(this.state); this.emitUpdate(); return entry;
+    }
+    updateManualEntry(token, book, id, payload) {
+      const sess = this.assertSecretary(token);
+      const entry = (this.state.manual_cashbook_entries || []).find(e => e.id === id && e.book === Number(book));
+      if (!entry) throw new Error('Manual entry not found or auto-filled row is locked.');
+      const oldValue = JSON.stringify(entry);
+      Object.assign(entry, this.validateManualEntry(book, payload), { updated_at: new Date().toISOString() });
+      this.addAuditLog({ tab: `${entry.book}. ${entry.book === 7 ? 'SF Cashbook' : entry.book === 8 ? 'Main Fund Cashbook' : 'Group Account Cashbook'}`,
+        action: 'Edit', whatChanged: `Edited manual entry: ${entry.description}`, oldValue,
+        newValue: JSON.stringify(entry), who: `${sess.memberName} (Secretary)` });
+      this.saveToFile(this.state); this.emitUpdate(); return entry;
+    }
+    deleteManualEntry(token, book, id) {
+      const sess = this.assertSecretary(token);
+      const list = this.state.manual_cashbook_entries || [];
+      const idx = list.findIndex(e => e.id === id && e.book === Number(book));
+      if (idx < 0) throw new Error('Manual entry not found or auto-filled row is locked.');
+      const [entry] = list.splice(idx, 1);
+      this.addAuditLog({ tab: `${entry.book}. ${entry.book === 7 ? 'SF Cashbook' : entry.book === 8 ? 'Main Fund Cashbook' : 'Group Account Cashbook'}`,
+        action: 'Delete', whatChanged: `Deleted manual entry: ${entry.description}`,
+        oldValue: JSON.stringify(entry), newValue: 'Deleted', who: `${sess.memberName} (Secretary)` });
+      this.saveToFile(this.state); this.emitUpdate(); return { deletedId: id };
+    }
   // ==================== TAB 1: REGISTER ====================
 
   addMember(token, { name, phone, join_date, status, is_secretary }) {

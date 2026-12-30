@@ -310,6 +310,22 @@ app.delete('/api/loans/:id', (req, res) => {
   }
 });
 
+  // Manual cashbook rows only. Computed rows have no writable endpoint.
+  app.post('/api/cashbooks/:book/manual', (req, res) => {
+    try { const item = stateManager.addManualEntry(extractToken(req), req.params.book, req.body || {});
+      res.json({ success: true, item, data: stateManager.getPublicState() }); }
+    catch (err) { sendError(res, err); }
+  });
+  app.put('/api/cashbooks/:book/manual/:id', (req, res) => {
+    try { const item = stateManager.updateManualEntry(extractToken(req), req.params.book, req.params.id, req.body || {});
+      res.json({ success: true, item, data: stateManager.getPublicState() }); }
+    catch (err) { sendError(res, err); }
+  });
+  app.delete('/api/cashbooks/:book/manual/:id', (req, res) => {
+    try { const result = stateManager.deleteManualEntry(extractToken(req), req.params.book, req.params.id);
+      res.json({ success: true, ...result, data: stateManager.getPublicState() }); }
+    catch (err) { sendError(res, err); }
+  });
 // ==================== SYSTEM STATUS ====================
 
 app.get('/api/system-status', (req, res) => {
