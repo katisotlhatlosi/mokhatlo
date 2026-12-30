@@ -281,6 +281,13 @@ const app = (function () {
     document.getElementById('meetingStatusText').textContent = active
       ? 'Secretary editing is unlocked. Outstanding amounts update as payments are saved.'
       : 'Chairperson must start the meeting to unlock Secretary editing.';
+    const banner = document.getElementById('globalViewOnlyBanner');
+    if (banner) {
+      const message = banner.querySelector('div');
+      if (message) message.innerHTML = active
+        ? '🔒 <strong>View Only</strong> — Only the Secretary can edit while the meeting is open.'
+        : '🔒 <strong>MEETING LOCKED</strong> — Editing is disabled. The Chairperson must start a meeting before the Secretary can add, edit, or delete records.';
+    }
     const panel = document.getElementById('meetingObligationsPanel');
     panel.style.display = active ? 'block' : 'none';
     if (active) {
@@ -341,13 +348,20 @@ const app = (function () {
       showToast('Chairperson PIN changed.', 'success');
     } catch (err) { setBannerError('chairError', err.message); }
   }
+  function showMeetingLocked() {
+    showToast('MEETING LOCKED: The Chairperson must start a meeting before editing is allowed.', 'error');
+  }
   function renderActionButton(containerId, label, onClickExpr) {
     const el = document.getElementById(containerId);
     if (!el) return;
     if (BookApi.isSecretary()) {
       el.innerHTML = `<button class="btn btn-primary" onclick="${onClickExpr}">${escapeHtml(label)}</button>`;
     } else {
-      el.innerHTML = `<button class="btn btn-view-only-locked" disabled title="View Only - Secretary can edit">🔒 View Only - Secretary can edit</button>`;
+      if (!BookApi.getState()?.meeting?.active) {
+        el.innerHTML = `<button type="button" class="btn btn-outline" onclick="app.showMeetingLocked()" title="Meeting locked - Chairperson must start meeting">🔒 Meeting Locked</button>`;
+      } else {
+        el.innerHTML = `<button class="btn btn-view-only-locked" disabled title="View Only - Secretary can edit">🔒 View Only - Secretary can edit</button>`;
+      }
     }
   }
 
@@ -1626,6 +1640,7 @@ const app = (function () {
     handleLoanRepaySubmit,
     deleteLoan,
     clearLogFilters,
+    showMeetingLocked,
     openChairModal, handleChairLogin, handleStartMeeting, handleEndMeeting, handleChairPinChange,
     openManualModal, handleManualSubmit, deleteManual,
   };
