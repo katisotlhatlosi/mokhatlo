@@ -127,6 +127,26 @@ app.post('/api/auth/change-pin', (req, res) => {
   }
 });
 
+// Chairperson meeting controls. The Secretary cannot call these endpoints.
+app.post('/api/auth/login-chairperson', (req, res) => {
+  try { res.json({ success: true, ...stateManager.loginChairperson(req.body?.pin) }); }
+  catch (err) { sendError(res, err, 401); }
+});
+app.post('/api/auth/change-chairperson-pin', (req, res) => {
+  try { stateManager.changeChairpersonPin(extractToken(req), req.body?.currentPin, req.body?.newPin);
+    res.json({ success: true, data: stateManager.getPublicState() }); }
+  catch (err) { sendError(res, err); }
+});
+app.post('/api/meeting/start', (req, res) => {
+  try { const item = stateManager.startMeeting(extractToken(req), req.body?.date);
+    res.json({ success: true, item, data: stateManager.getPublicState() }); }
+  catch (err) { sendError(res, err); }
+});
+app.post('/api/meeting/end', (req, res) => {
+  try { const item = stateManager.endMeeting(extractToken(req));
+    res.json({ success: true, item, data: stateManager.getPublicState() }); }
+  catch (err) { sendError(res, err); }
+});
 // ==================== TAB 1: REGISTER ====================
 
 app.post('/api/members', (req, res) => {

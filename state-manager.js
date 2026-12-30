@@ -192,6 +192,7 @@ function getDefaultV3State() {
     },
     auth: {
       secretary_pin_hash: hashPin('1234'),
+      chairperson_pin_hash: hashPin('2468'),
     },
     members: getDefaultMembers(),
     sf_ledger: [],
@@ -200,6 +201,7 @@ function getDefaultV3State() {
     fines_due_ledger: [],
     loans: [],
     audit_log: [],
+    meeting: { active: false, date: null, started_at: null, ended_at: null },
   };
 }
 
@@ -374,6 +376,7 @@ function migrateV2ToV3(v2) {
     },
     auth: {
       secretary_pin_hash: v2.auth?.secretary_pin_hash || hashPin('1234'),
+      chairperson_pin_hash: v2.auth?.chairperson_pin_hash || hashPin('2468'),
     },
     members,
     sf_ledger: sfLedger,
@@ -382,6 +385,7 @@ function migrateV2ToV3(v2) {
     fines_due_ledger: finesLedger,
     loans,
     audit_log: auditLog,
+    meeting: v2.meeting || { active: false, date: null, started_at: null, ended_at: null },
   };
 }
 
@@ -836,6 +840,8 @@ class StateManager extends EventEmitter {
           if (!parsed.auth || !parsed.auth.secretary_pin_hash) {
             parsed.auth = { secretary_pin_hash: hashPin('1234') };
           }
+          if (!parsed.auth.chairperson_pin_hash) parsed.auth.chairperson_pin_hash = hashPin('2468');
+          if (!parsed.meeting) parsed.meeting = { active: false, date: null, started_at: null, ended_at: null };
           return parsed;
         }
         if (parsed && parsed.version === 2) {
@@ -870,6 +876,7 @@ class StateManager extends EventEmitter {
     return {
       ...safeState,
       cashbooks: computeCashbooks(this.state),
+      meeting_obligations: this.getMeetingObligations(),
     };
   }
 
@@ -879,12 +886,85 @@ class StateManager extends EventEmitter {
       || null;
   }
 
+  getChairpersonMember() {
+    return this.state.members.find(m => m.role === 'Chairperson' && m.status === 'Active') || null;
+  }
+
+  getMeetingObligations() {
+    const meeting = this.state.meeting || {};
+    if (!meeting.active || !meeting.date) return [];
+    const date = meeting.date;
+    const fee = round2(this.state.group?.social_fund_fee || 0);
+    return this.state.members.filter(m => m.status === 'Active').map(member => {
+      const contributions = (this.state.sf_ledger || []).filter(e => e.member_id === member.id && e.date === date &&
+        !/repay|payback|pay back/i.test(e.notes || '')).reduce((n,e) => n + round2(e.amount), 0);
+      const sfOwed = Math.max(0, round2(fee - contributions));
+      const finesOwed = round2((this.state.fines_due_ledger || []).filter(f => f.member_id === member.id && f.status !== 'Paid')
+        .reduce((n,f) => n + round2(f.amount), 0));
+      const loansOwed = round2((this.state.loans || []).filter(l => l.member_id === member.id)
+        .reduce((n,l) => n + Math.max(0, round2(l.balance)), 0));
+      return { member_id: member.id, member_name: member.name, sf_due: sfOwed,
+        fines_due: finesOwed, loans_due: loansOwed, total_due: round2(sfOwed + finesOwed + loansOwed) };
+    });
+  }
+
+  loginChairperson(pin) {
+    const chair = this.getChairpersonMember();
+    if (!chair) throw new Error('No active Chairperson is assigned in Register.');
+    if (!pin || hashPin(String(pin).trim()) !== this.state.auth.chairperson_pin_hash) {
+      throw new Error('Invalid Chairperson PIN.');
+    }
+    const token = crypto.randomBytes(24).toString('hex');
+    this.sessions.set(token, { type: 'chairperson', memberId: chair.id, memberName: chair.name, createdAt: new Date().toISOString() });
+    return { token, session: this.getSession(token) };
+  }
+  assertChairperson(token) {
+    const sess = this.getSession(token);
+    if (!sess.authenticated || sess.role !== 'chairperson') throw new Error('Chairperson PIN required.');
+    return sess;
+  }
+  changeChairpersonPin(token, currentPin, newPin) {
+    const sess = this.assertChairperson(token);
+    if (!currentPin || hashPin(String(currentPin).trim()) !== this.state.auth.chairperson_pin_hash) throw new Error('Current Chairperson PIN is incorrect.');
+    if (String(newPin || '').trim().length < 4) throw new Error('New PIN must contain at least 4 characters.');
+    this.state.auth.chairperson_pin_hash = hashPin(String(newPin).trim());
+    this.addAuditLog({ tab: 'Meeting Controls', action: 'Security', whatChanged: 'Chairperson PIN changed',
+      oldValue: '****', newValue: '****', who: `${sess.memberName} (Chairperson)` });
+    this.saveToFile(this.state); this.emitUpdate();
+  }
+  startMeeting(token, date) {
+    const sess = this.assertChairperson(token);
+    if (this.state.meeting?.active) throw new Error('A meeting is already active.');
+    const meetingDate = assertValidDate(date, 'Meeting date');
+    this.state.meeting = { active: true, date: meetingDate, started_at: new Date().toISOString(), ended_at: null };
+    this.addAuditLog({ tab: 'Meeting Controls', action: 'Start', whatChanged: `Meeting started: ${meetingDate}`,
+      oldValue: 'Closed', newValue: 'Open', who: `${sess.memberName} (Chairperson)` });
+    this.saveToFile(this.state); this.emitUpdate(); return this.state.meeting;
+  }
+  endMeeting(token) {
+    const sess = this.assertChairperson(token);
+    if (!this.state.meeting?.active) throw new Error('No active meeting to close.');
+    this.state.meeting = { ...this.state.meeting, active: false, ended_at: new Date().toISOString() };
+    this.addAuditLog({ tab: 'Meeting Controls', action: 'End', whatChanged: `Meeting ended: ${this.state.meeting.date}`,
+      oldValue: 'Open', newValue: 'Closed', who: `${sess.memberName} (Chairperson)` });
+    this.saveToFile(this.state); this.emitUpdate(); return this.state.meeting;
+  }
+
   // ==================== AUTH & SESSIONS ====================
 
   getSession(token) {
     if (!token) return { authenticated: false, role: 'view_only', memberId: null, memberName: 'Guest (View Only)' };
     const sess = this.sessions.get(token);
     if (!sess) return { authenticated: false, role: 'view_only', memberId: null, memberName: 'Guest (View Only)' };
+
+    if (sess.type === 'chairperson') {
+      const chair = this.getChairpersonMember();
+      if (!chair || chair.id !== sess.memberId) {
+        this.sessions.delete(token);
+        return { authenticated: false, role: 'view_only', memberId: null, memberName: 'Guest (View Only)' };
+      }
+      return { authenticated: true, role: 'chairperson', memberId: chair.id, memberName: chair.name };
+    }
 
     if (sess.type === 'secretary') {
       const currentSec = this.getSecretaryMember();
@@ -977,7 +1057,7 @@ class StateManager extends EventEmitter {
   }
 
   changeSecretaryPin(token, currentPin, newPin) {
-    const sess = this.assertSecretary(token);
+    const sess = this.assertSecretary(token, true);
     if (!currentPin || hashPin(String(currentPin).trim()) !== this.state.auth.secretary_pin_hash) {
       throw new Error('Current Secretary PIN is incorrect.');
     }
@@ -998,11 +1078,12 @@ class StateManager extends EventEmitter {
     this.emitUpdate();
   }
 
-  assertSecretary(token) {
+  assertSecretary(token, allowClosed = false) {
     const sess = this.getSession(token);
     if (!sess.authenticated || sess.role !== 'secretary') {
       throw new Error('View Only - Secretary can edit. Please log in with the Secretary PIN.');
     }
+    if (!allowClosed && !this.state.meeting?.active) throw new Error('Meeting closed - Chairperson must start a meeting before editing.');
     return sess;
   }
 
