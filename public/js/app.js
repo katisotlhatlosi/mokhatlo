@@ -384,48 +384,37 @@ const app = (function () {
 
   // ==================== TAB 1: REGISTER ====================
 
-  function renderTab1Register(state) {
-    const isSec = BookApi.isSecretary();
-    renderActionButton('tab1ActionArea', '+ Add Member', 'app.openAddMemberModal()');
-
-    const members = state.members || [];
-    const activeCount = members.filter((m) => m.status === 'Active').length;
-    const inactiveCount = members.length - activeCount;
-    const secMember = members.find((m) => m.is_secretary);
-
-    document.getElementById('tab1Stats').innerHTML = `
-      <div class="stat-card blue"><div class="stat-label">Total Members</div><div class="stat-value">${members.length}</div></div>
-      <div class="stat-card green"><div class="stat-label">Active Members</div><div class="stat-value">${activeCount}</div></div>
-      <div class="stat-card amber"><div class="stat-label">Inactive Members</div><div class="stat-value">${inactiveCount}</div></div>
-      <div class="stat-card purple"><div class="stat-label">Designated Secretary</div><div class="stat-value" style="font-size:16px;">${secMember ? escapeHtml(secMember.name) : 'None'}</div></div>
-    `;
-
-    const tbody = document.getElementById('tab1Tbody');
-    if (members.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No members in Register yet.</td></tr>`;
-      return;
+    function renderTab1Register(state) {
+      const isSec = BookApi.isSecretary();
+      renderActionButton('tab1ActionArea', '+ Add Member', 'app.openAddMemberModal()');
+      const members = state.members || [];
+      const activeCount = members.filter(m => m.status === 'Active').length;
+      const meeting = state.meeting || {};
+      const current = (state.attendance_records || []).find(a => a.meeting_id === meeting.id);
+      const attendance = new Map((current?.entries || []).map(a => [a.member_id,a.status]));
+      const marked = [...attendance.values()];
+      document.getElementById('tab1Stats').innerHTML = `
+        <div class="stat-card blue"><div class="stat-label">Total Members</div><div class="stat-value">${members.length}</div></div>
+        <div class="stat-card green"><div class="stat-label">Present</div><div class="stat-value">${marked.filter(v => v === 'Present').length}</div></div>
+        <div class="stat-card amber"><div class="stat-label">Absent</div><div class="stat-value">${marked.filter(v => v === 'Absent').length}</div></div>
+        <div class="stat-card purple"><div class="stat-label">Excused</div><div class="stat-value">${marked.filter(v => v === 'Excused').length}</div></div>`;
+      const tbody = document.getElementById('tab1Tbody');
+      if (!members.length) { tbody.innerHTML = '<tr><td colspan="7">No members registered.</td></tr>'; return; }
+      tbody.innerHTML = members.map((m,idx) => {
+        const status = attendance.get(m.id) || '';
+        const selector = isSec && m.status === 'Active' ? `<select class="form-select" aria-label="Attendance for ${escapeHtml(m.name)}" onchange="app.markAttendance('${escapeHtml(m.id)}',this.value)">
+          <option value="">Not marked</option>${['Present','Absent','Excused'].map(v => `<option value="${v}" ${status === v ? 'selected' : ''}>${v}</option>`).join('')}</select>` : `<span class="badge ${status === 'Present' ? 'badge-active' : 'badge-inactive'}">${escapeHtml(status || (m.status === 'Inactive' ? 'Inactive member' : 'Not marked'))}</span>`;
+        return `<tr><td><strong>${idx+1}</strong></td><td><strong>${escapeHtml(m.name)}</strong></td><td>${escapeHtml(m.phone)}</td>
+          <td>${escapeHtml(meeting.date || 'No meeting started')}</td><td>${selector}</td><td>${escapeHtml(m.is_secretary ? 'Secretary' : (m.role || 'Member'))}</td>
+          <td>${isSec ? `<div class="action-cell"><button class="btn btn-outline btn-sm" onclick="app.openEditMemberModal('${escapeHtml(m.id)}')">Edit</button>${!m.is_secretary ? `<button class="btn btn-danger btn-sm" onclick="app.deleteMember('${escapeHtml(m.id)}')">Delete</button>` : ''}</div>` : 'View only'}</td></tr>`;
+      }).join('');
     }
-
-    tbody.innerHTML = members.map((m, idx) => `
-      <tr>
-        <td><strong>${idx + 1}</strong></td>
-        <td><strong>${escapeHtml(m.name)}</strong></td>
-        <td style="white-space:nowrap;">${escapeHtml(m.phone)}</td>
-        <td style="white-space:nowrap;">${escapeHtml(m.join_date)}</td>
-        <td><span class="badge ${m.status === 'Active' ? 'badge-active' : 'badge-inactive'}">${escapeHtml(m.status)}</span></td>
-        <td>${m.is_secretary ? '<span class="badge badge-secretary">✍️ Secretary</span>' : '<span style="color:var(--text-subtle);">Member</span>'}</td>
-        <td>
-          ${isSec ? `
-            <div class="action-cell">
-              <button class="btn btn-outline btn-sm" onclick="app.openEditMemberModal('${escapeHtml(m.id)}')">✏️ Edit</button>
-              ${!m.is_secretary ? `<button class="btn btn-danger btn-sm" onclick="app.deleteMember('${escapeHtml(m.id)}')">🗑️</button>` : ''}
-            </div>
-          ` : `<span style="font-size:12px; color:var(--text-subtle);">View Only - Secretary can edit</span>`}
-        </td>
-      </tr>
-    `).join('');
-  }
-
+    async function markAttendance(id,status) {
+      if (!BookApi.isSecretary()) return showMeetingLocked();
+      if (!status) return;
+      try { await BookApi.saveAttendance(id,status); renderCurrentTab();showToast('Attendance saved.','success'); }
+      catch(err) {showToast(err.message,'error');renderCurrentTab();}
+    }
   // ==================== TAB 2: SOCIAL FUND (SF) LEDGER ====================
 
   function clearSfFilter() {
@@ -903,40 +892,16 @@ const app = (function () {
   }
   // ==================== TAB 10: LOG OF ALL RECORDS ====================
 
-      function openManualLogModal() {
+        function openManualLogModal() {
       if (!BookApi.isSecretary()) return showMeetingLocked();
-      document.getElementById('manualLogCategory').value='Attendance';
-      document.getElementById('manualLogDescription').value='';
-      document.getElementById('manualLogDue').value='';
-      document.getElementById('manualLogResponsible').innerHTML='<option value="">Unassigned</option>' + (BookApi.getState()?.members || []).map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join('');
-      const activeMembers = (BookApi.getState()?.members || []).filter(m => m.status === 'Active');
-      document.getElementById('manualLogAttendanceList').innerHTML = activeMembers.map(m => `<label style="display:flex;flex-direction:column;gap:5px;font-weight:600">${escapeHtml(m.name)}<select class="form-select" data-attendance-id="${escapeHtml(m.id)}"><option value="">Choose status</option><option>Present</option><option>Absent</option><option>Excused</option></select></label>`).join('');
-      toggleManualLogFields(); setBannerError('manualLogError',''); openModal('modalManualLog');
-    }
-    function toggleManualLogFields() {
-      const category = document.getElementById('manualLogCategory').value;
-      document.getElementById('manualLogActionFields').style.display=category==='Action Item'?'flex':'none';
-      document.getElementById('manualLogAttendanceFields').style.display=category==='Attendance'?'block':'none';
-      document.getElementById('manualLogDescription').required=category!=='Attendance';
-      document.getElementById('manualLogDescription').parentElement.style.display=category==='Attendance'?'none':'flex';
+      document.getElementById('manualLogDescription').value = '';
+      setBannerError('manualLogError',''); openModal('modalManualLog');
     }
     async function handleManualLogSubmit(e) {
       e.preventDefault();
-      const category=document.getElementById('manualLogCategory').value;
-      const payload={category,description:document.getElementById('manualLogDescription').value.trim(),
-        responsible_member_id:category==='Action Item'?document.getElementById('manualLogResponsible').value:'',
-        due_date:category==='Action Item'?document.getElementById('manualLogDue').value:''};
-      if (category === 'Attendance') {
-        payload.attendance = {};
-        let missing = false;
-        document.querySelectorAll('#manualLogAttendanceList [data-attendance-id]').forEach(el => {
-          if (!el.value) missing = true;
-          else payload.attendance[el.dataset.attendanceId] = el.value;
-        });
-        if (missing) { setBannerError('manualLogError','Mark every active member before saving.'); return; }
-      }
-      try {await BookApi.addManualLog(payload);closeModal('modalManualLog');renderCurrentTab();showToast('Log entry saved.','success');}
-      catch(err){setBannerError('manualLogError',err.message);}
+      const description = document.getElementById('manualLogDescription').value.trim();
+      try { await BookApi.addManualLog({description});closeModal('modalManualLog');renderCurrentTab();showToast('Manual log saved.','success'); }
+      catch(err) {setBannerError('manualLogError',err.message);}
     }
 function clearLogFilters() {
     document.getElementById('logSearchInput').value = '';

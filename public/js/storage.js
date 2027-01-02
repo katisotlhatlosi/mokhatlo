@@ -165,6 +165,7 @@ const BookApi = (function () {
     endMeeting: () => apiRequest('/api/meeting/end', 'POST', {}),
     changeChairpersonPin: (currentPin, newPin) => apiRequest('/api/auth/change-chairperson-pin', 'POST', { currentPin, newPin }),
       addManualLog: (payload) => apiRequest('/api/log/manual', 'POST', payload),
+      saveAttendance: (memberId,status) => apiRequest(`/api/meeting/attendance/${encodeURIComponent(memberId)}`, 'PUT', {status}),
     // CRUD helpers
     changePin: (currentPin, newPin) => apiRequest('/api/auth/change-pin', 'POST', { currentPin, newPin }),
     addMember: (payload) => apiRequest('/api/members', 'POST', payload),
