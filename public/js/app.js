@@ -903,7 +903,42 @@ const app = (function () {
   }
   // ==================== TAB 10: LOG OF ALL RECORDS ====================
 
-  function clearLogFilters() {
+      function openManualLogModal() {
+      if (!BookApi.isSecretary()) return showMeetingLocked();
+      document.getElementById('manualLogCategory').value='Attendance';
+      document.getElementById('manualLogDescription').value='';
+      document.getElementById('manualLogDue').value='';
+      document.getElementById('manualLogResponsible').innerHTML='<option value="">Unassigned</option>' + (BookApi.getState()?.members || []).map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join('');
+      const activeMembers = (BookApi.getState()?.members || []).filter(m => m.status === 'Active');
+      document.getElementById('manualLogAttendanceList').innerHTML = activeMembers.map(m => `<label style="display:flex;flex-direction:column;gap:5px;font-weight:600">${escapeHtml(m.name)}<select class="form-select" data-attendance-id="${escapeHtml(m.id)}"><option value="">Choose status</option><option>Present</option><option>Absent</option><option>Excused</option></select></label>`).join('');
+      toggleManualLogFields(); setBannerError('manualLogError',''); openModal('modalManualLog');
+    }
+    function toggleManualLogFields() {
+      const category = document.getElementById('manualLogCategory').value;
+      document.getElementById('manualLogActionFields').style.display=category==='Action Item'?'flex':'none';
+      document.getElementById('manualLogAttendanceFields').style.display=category==='Attendance'?'block':'none';
+      document.getElementById('manualLogDescription').required=category!=='Attendance';
+      document.getElementById('manualLogDescription').parentElement.style.display=category==='Attendance'?'none':'flex';
+    }
+    async function handleManualLogSubmit(e) {
+      e.preventDefault();
+      const category=document.getElementById('manualLogCategory').value;
+      const payload={category,description:document.getElementById('manualLogDescription').value.trim(),
+        responsible_member_id:category==='Action Item'?document.getElementById('manualLogResponsible').value:'',
+        due_date:category==='Action Item'?document.getElementById('manualLogDue').value:''};
+      if (category === 'Attendance') {
+        payload.attendance = {};
+        let missing = false;
+        document.querySelectorAll('#manualLogAttendanceList [data-attendance-id]').forEach(el => {
+          if (!el.value) missing = true;
+          else payload.attendance[el.dataset.attendanceId] = el.value;
+        });
+        if (missing) { setBannerError('manualLogError','Mark every active member before saving.'); return; }
+      }
+      try {await BookApi.addManualLog(payload);closeModal('modalManualLog');renderCurrentTab();showToast('Log entry saved.','success');}
+      catch(err){setBannerError('manualLogError',err.message);}
+    }
+function clearLogFilters() {
     document.getElementById('logSearchInput').value = '';
     document.getElementById('logDateFilter').value = '';
     document.getElementById('logTabFilter').value = 'all';
@@ -911,6 +946,7 @@ const app = (function () {
   }
 
   function renderTab10Log(state) {
+      renderActionButton('tab10ManualAction', '+ Manual Entry', 'app.openManualLogModal()');
     const logs = state.audit_log || [];
     const search = (document.getElementById('logSearchInput')?.value || '').trim().toLowerCase();
     const dateFilter = document.getElementById('logDateFilter')?.value || '';
