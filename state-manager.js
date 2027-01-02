@@ -932,11 +932,58 @@ class StateManager extends EventEmitter {
       oldValue: '****', newValue: '****', who: `${sess.memberName} (Chairperson)` });
     this.saveToFile(this.state); this.emitUpdate();
   }
+  createMeetingRecord(meeting, chairName) {
+    return {
+      id: `meeting_${crypto.randomBytes(12).toString('hex')}`,
+      date: meeting.date, started_at: meeting.started_at, ended_at: null,
+      chairperson: chairName, status: 'Open', attendance: {},
+      minutes: '', decisions: '', actions: [],
+      opening_obligations: this.getMeetingObligations(), closing_obligations: null,
+      updated_at: new Date().toISOString(),
+    };
+  }
+  saveMeetingRecord(token, payload = {}) {
+    const sess = this.assertSecretary(token);
+    const record = (this.state.meeting_records || []).find(r => r.id === this.state.meeting?.record_id);
+    if (!record || record.status !== 'Open') throw new Error('No editable meeting record.');
+    const members = new Set(this.state.members.map(m => m.id));
+    const attendance = {};
+    for (const [id, status] of Object.entries(payload.attendance || {})) {
+      if (!members.has(id) || !['Present', 'Absent', 'Excused'].includes(status)) throw new Error('Invalid attendance entry.');
+      attendance[id] = status;
+    }
+    const cleanText = (value, max) => {
+      if (typeof value !== 'string' || value.length > max) throw new Error('Meeting text is invalid or too long.');
+      return value.trim();
+    };
+    if (!Array.isArray(payload.actions) || payload.actions.length > 100) throw new Error('Invalid action items.');
+    const actions = payload.actions.map(a => {
+      const task = cleanText(a.task, 500);
+      if (!task) throw new Error('Action task cannot be empty.');
+      const responsible_member_id = String(a.responsible_member_id || '');
+      if (responsible_member_id && !members.has(responsible_member_id)) throw new Error('Invalid responsible member.');
+      const due_date = a.due_date ? assertValidDate(a.due_date, 'Action deadline') : '';
+      return { id: String(a.id || `act_${crypto.randomBytes(6).toString('hex')}`), task,
+        responsible_member_id, due_date, status: a.status === 'Done' ? 'Done' : 'Open' };
+    });
+    record.attendance = attendance;
+    record.minutes = cleanText(payload.minutes, 20000);
+    record.decisions = cleanText(payload.decisions, 20000);
+    record.actions = actions;
+    record.updated_at = new Date().toISOString();
+    this.addAuditLog({ tab: 'Meeting Records', action: 'Edit', whatChanged: `Updated meeting record ${record.date}`,
+      oldValue: 'Previous meeting notes', newValue: 'Attendance, minutes, decisions and actions saved', who: `${sess.memberName} (Secretary)` });
+    this.saveToFile(this.state); this.emitUpdate(); return record;
+  }
   startMeeting(token, date) {
     const sess = this.assertChairperson(token);
     if (this.state.meeting?.active) throw new Error('A meeting is already active.');
     const meetingDate = assertValidDate(date, 'Meeting date');
     this.state.meeting = { active: true, date: meetingDate, started_at: new Date().toISOString(), ended_at: null };
+    if (!Array.isArray(this.state.meeting_records)) this.state.meeting_records = [];
+    const record = this.createMeetingRecord(this.state.meeting, sess.memberName);
+    this.state.meeting.record_id = record.id;
+    this.state.meeting_records.unshift(record);
     this.addAuditLog({ tab: 'Meeting Controls', action: 'Start', whatChanged: `Meeting started: ${meetingDate}`,
       oldValue: 'Closed', newValue: 'Open', who: `${sess.memberName} (Chairperson)` });
     this.saveToFile(this.state); this.emitUpdate(); return this.state.meeting;
@@ -944,7 +991,9 @@ class StateManager extends EventEmitter {
   endMeeting(token) {
     const sess = this.assertChairperson(token);
     if (!this.state.meeting?.active) throw new Error('No active meeting to close.');
-    this.state.meeting = { ...this.state.meeting, active: false, ended_at: new Date().toISOString() };
+    const record = (this.state.meeting_records || []).find(r => r.id === this.state.meeting.record_id);
+    if (record) { record.closing_obligations = this.getMeetingObligations(); record.ended_at = new Date().toISOString(); record.status = 'Closed'; record.updated_at = record.ended_at; }
+    this.state.meeting = { ...this.state.meeting, active: false, ended_at: record?.ended_at || new Date().toISOString() };
     this.addAuditLog({ tab: 'Meeting Controls', action: 'End', whatChanged: `Meeting ended: ${this.state.meeting.date}`,
       oldValue: 'Open', newValue: 'Closed', who: `${sess.memberName} (Chairperson)` });
     this.saveToFile(this.state); this.emitUpdate(); return this.state.meeting;
