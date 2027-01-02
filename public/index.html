@@ -98,7 +98,7 @@
         <div class="card-header">
           <div>
             <div class="card-title">📋 1. Register</div>
-            <div class="card-subtitle">All group members: name, phone, join date, active/inactive status, and designated Secretary (only one Secretary at a time).</div>
+            <div class="card-subtitle">Group members and positions. Attendance is marked by the Secretary while the Chairperson has opened a meeting.</div>
           </div>
           <div id="tab1ActionArea"></div>
         </div>
@@ -528,17 +528,13 @@
     </div>
   </div>
       <div id="modalManualLog" class="modal-overlay"><div class="modal-card">
-      <div class="modal-header"><div class="modal-title">Manual Meeting Log</div><button type="button" class="modal-close-btn" onclick="app.closeModal('modalManualLog')">×</button></div>
+      <div class="modal-header"><div class="modal-title">Manual Log Entry</div><button type="button" class="modal-close-btn" onclick="app.closeModal('modalManualLog')">×</button></div>
       <form onsubmit="app.handleManualLogSubmit(event)"><div class="modal-body"><div id="manualLogError" class="form-error-banner"></div>
-        <div class="form-group"><label class="form-label" for="manualLogCategory">Type</label><select id="manualLogCategory" class="form-select" onchange="app.toggleManualLogFields()"><option>Attendance</option><option>Discussion</option><option>Decision</option><option>Action Item</option><option>General Note</option></select></div>
-        <div class="form-group"><label class="form-label" for="manualLogDescription">Details</label><textarea id="manualLogDescription" class="form-input" rows="5" maxlength="5000" required></textarea></div>
-        <div id="manualLogAttendanceFields" style="display:none"><p class="choice-hint">Mark every active member:</p><div id="manualLogAttendanceList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px"></div></div>
-        <div id="manualLogActionFields" style="display:none;flex-direction:column;gap:12px"><div class="form-group"><label class="form-label" for="manualLogResponsible">Responsible member (optional)</label><select id="manualLogResponsible" class="form-select"></select></div>
-        <div class="form-group"><label class="form-label" for="manualLogDue">Deadline (optional)</label><input type="date" id="manualLogDue" class="form-input"></div></div>
-        <p class="choice-hint">Date, time and Secretary are recorded automatically. Entries are permanent.</p>
+        <p class="choice-hint">Date/time and Secretary will be filled automatically. Which Tab: Log of All Records. Old Value: Nil. New Value: Nil.</p>
+        <div class="form-group"><label class="form-label" for="manualLogDescription">Description (What Changed)</label><textarea id="manualLogDescription" class="form-input" rows="5" maxlength="5000" required></textarea></div>
       </div><div class="modal-footer"><button type="button" class="btn btn-outline" onclick="app.closeModal('modalManualLog')">Cancel</button><button type="submit" class="btn btn-primary">Save Entry</button></div></form>
     </div></div>
-<!-- Modal: Login (Secretary PIN or Member Name/Phone) -->
+  <!-- Modal: Login (Secretary PIN or Member Name/Phone) -->
   <div id="modalLogin" class="modal-overlay">
     <div class="modal-card">
       <div class="modal-header">
@@ -650,7 +646,9 @@
               <option value="Inactive">Inactive</option>
             </select>
           </div>
-          <label style="display: flex; align-items: center; gap: 10px; background: #eff6ff; border: 1.5px solid #bfdbfe; padding: 12px; border-radius: 10px; cursor: pointer; font-weight: 700; color: #1e3a8a;">
+                      <div class="form-group"><label class="form-label" for="memberRoleSelect">Position / Title</label>
+              <select id="memberRoleSelect" class="form-select"><option>Member</option><option>Chairperson</option><option>Secretary</option><option>Treasurer</option><option>Keyholder</option><option>Approver</option></select></div>
+<label style="display: flex; align-items: center; gap: 10px; background: #eff6ff; border: 1.5px solid #bfdbfe; padding: 12px; border-radius: 10px; cursor: pointer; font-weight: 700; color: #1e3a8a;">
             <input type="checkbox" id="memberIsSecretaryInput" style="width: 20px; height: 20px;">
             <span>Mark as Secretary (Only one Secretary at a time)</span>
           </label>
