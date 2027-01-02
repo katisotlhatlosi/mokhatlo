@@ -953,3 +953,12 @@ button:disabled {
   color: var(--text-muted);
   font-size: 14px;
 }
+
+/* Meeting records */
+.meeting-attendance {display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.meeting-attendee {display:flex;flex-direction:column;gap:5px;font-weight:600}
+.meeting-action-row {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end;padding:12px;border:1px solid var(--border);border-radius:8px;margin:10px 0}
+.meeting-action-row label {display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700}
+.meeting-pre {white-space:pre-wrap;overflow-wrap:anywhere}
+#meetingRecordDetails h4 {margin:14px 0 6px}
+#meetingRecordDetails ul {padding-left:20px}
