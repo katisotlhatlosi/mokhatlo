@@ -84,19 +84,6 @@
     </section>
 
 
-      <section class="card" id="meetingRecordsSection" aria-label="Meeting records">
-        <div class="card-header"><div><div class="card-title">Meeting Records</div><div class="card-subtitle">Attendance, minutes, decisions, action items and saved financial snapshots.</div></div></div>
-        <div class="form-group" style="margin-bottom:12px"><label class="form-label" for="meetingRecordSelect">Select meeting</label><select class="form-select" id="meetingRecordSelect" onchange="app.renderMeetingRecord()"></select></div>
-        <div id="meetingRecordDetails" aria-live="polite"></div>
-        <div id="meetingRecordEdit" style="display:none">
-          <h3 style="margin:12px 0">Attendance</h3><div id="meetingAttendanceRows" class="meeting-attendance"></div>
-          <div class="form-group" style="margin:12px 0"><label class="form-label" for="meetingMinutes">Discussion / Minutes</label><textarea id="meetingMinutes" class="form-input" rows="5" maxlength="20000"></textarea></div>
-          <div class="form-group" style="margin:12px 0"><label class="form-label" for="meetingDecisions">Decisions / Resolutions</label><textarea id="meetingDecisions" class="form-input" rows="4" maxlength="20000"></textarea></div>
-          <h3 style="margin:12px 0">Action Items</h3><div id="meetingActionRows"></div>
-          <button type="button" class="btn btn-outline btn-sm" onclick="app.addMeetingActionRow()">+ Add Action</button>
-          <div style="margin-top:14px"><button type="button" class="btn btn-secondary" onclick="app.saveMeetingRecord()">Save Meeting Record</button></div>
-        </div>
-      </section>
     <!-- Global View-Only Notice (shown on Tabs 1-9 when not logged in as Secretary) -->
     <div id="globalViewOnlyBanner" class="view-only-banner">
       <div>
@@ -464,7 +451,8 @@
           <span class="badge badge-inactive">🔒 Read-Only Audit Trail</span>
         </div>
 
-        <div class="filter-bar">
+                  <div id="tab10ManualAction" style="margin-bottom:12px"></div>
+<div class="filter-bar">
           <div class="filter-item">
             <label for="logSearchInput">Search Log</label>
             <input type="text" id="logSearchInput" class="form-input" placeholder="Search member, amount, change, or who..." oninput="app.renderCurrentTab()">
@@ -539,7 +527,18 @@
       </div>
     </div>
   </div>
-  <!-- Modal: Login (Secretary PIN or Member Name/Phone) -->
+      <div id="modalManualLog" class="modal-overlay"><div class="modal-card">
+      <div class="modal-header"><div class="modal-title">Manual Meeting Log</div><button type="button" class="modal-close-btn" onclick="app.closeModal('modalManualLog')">×</button></div>
+      <form onsubmit="app.handleManualLogSubmit(event)"><div class="modal-body"><div id="manualLogError" class="form-error-banner"></div>
+        <div class="form-group"><label class="form-label" for="manualLogCategory">Type</label><select id="manualLogCategory" class="form-select" onchange="app.toggleManualLogFields()"><option>Attendance</option><option>Discussion</option><option>Decision</option><option>Action Item</option><option>General Note</option></select></div>
+        <div class="form-group"><label class="form-label" for="manualLogDescription">Details</label><textarea id="manualLogDescription" class="form-input" rows="5" maxlength="5000" required></textarea></div>
+        <div id="manualLogAttendanceFields" style="display:none"><p class="choice-hint">Mark every active member:</p><div id="manualLogAttendanceList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px"></div></div>
+        <div id="manualLogActionFields" style="display:none;flex-direction:column;gap:12px"><div class="form-group"><label class="form-label" for="manualLogResponsible">Responsible member (optional)</label><select id="manualLogResponsible" class="form-select"></select></div>
+        <div class="form-group"><label class="form-label" for="manualLogDue">Deadline (optional)</label><input type="date" id="manualLogDue" class="form-input"></div></div>
+        <p class="choice-hint">Date, time and Secretary are recorded automatically. Entries are permanent.</p>
+      </div><div class="modal-footer"><button type="button" class="btn btn-outline" onclick="app.closeModal('modalManualLog')">Cancel</button><button type="submit" class="btn btn-primary">Save Entry</button></div></form>
+    </div></div>
+<!-- Modal: Login (Secretary PIN or Member Name/Phone) -->
   <div id="modalLogin" class="modal-overlay">
     <div class="modal-card">
       <div class="modal-header">
