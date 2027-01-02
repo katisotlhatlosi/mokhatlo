@@ -346,6 +346,10 @@ app.delete('/api/loans/:id', (req, res) => {
       res.json({ success: true, ...result, data: stateManager.getPublicState() }); }
     catch (err) { sendError(res, err); }
   });
+  app.post('/api/log/manual', (req,res) => {
+    try { const item = stateManager.addManualLog(extractToken(req), req.body || {}); res.json({success:true,item,data:stateManager.getPublicState()}); }
+    catch(err) { sendError(res,err); }
+  });
 // ==================== SYSTEM STATUS ====================
 
 app.get('/api/system-status', (req, res) => {
