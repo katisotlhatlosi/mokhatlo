@@ -1087,6 +1087,22 @@ class StateManager extends EventEmitter {
     return sess;
   }
 
+    saveAttendance(token, memberId, status) {
+      const sess = this.assertSecretary(token);
+      if (!['Present','Absent','Excused'].includes(status)) throw new Error('Choose Present, Absent or Excused.');
+      const member = this.state.members.find(m => m.id === memberId && m.status === 'Active');
+      if (!member) throw new Error('Active member not found.');
+      if (!Array.isArray(this.state.attendance_records)) this.state.attendance_records = [];
+      if (!this.state.meeting.id) this.state.meeting.id = `mtg_${crypto.randomBytes(12).toString('hex')}`;
+      let record = this.state.attendance_records.find(a => a.meeting_id === this.state.meeting.id);
+      if (!record) { record = { meeting_id: this.state.meeting.id, meeting_date: this.state.meeting.date, entries: [], started_at: this.state.meeting.started_at }; this.state.attendance_records.unshift(record); }
+      const previous = record.entries.find(e => e.member_id === memberId);
+      if (previous) { previous.status = status; previous.updated_at = new Date().toISOString(); }
+      else record.entries.push({member_id:memberId,member_name:member.name,status,updated_at:new Date().toISOString()});
+      this.addAuditLog({tab:'1. Register',action:'Attendance',whatChanged:`Attendance: ${member.name} marked ${status} for ${record.meeting_date}`,
+        oldValue:previous ? 'Updated attendance' : 'Nil',newValue:status,who:`${sess.memberName} (Secretary)`});
+      this.saveToFile(this.state);this.emitUpdate();return record;
+    }
   // ==================== TAB 10: AUDIT LOG ====================
 
   addAuditLog({ tab, action, whatChanged, oldValue, newValue, who }) {
@@ -1107,33 +1123,15 @@ class StateManager extends EventEmitter {
     return entry;
   }
 
-  addManualLog(token, payload = {}) {
-    const sess = this.assertSecretary(token);
-    const category = String(payload.category || '');
-    if (!['Attendance','Discussion','Decision','Action Item','General Note'].includes(category)) throw new Error('Invalid entry type.');
-    const description = String(payload.description || '').trim();
-    if (category !== 'Attendance' && (!description || description.length > 5000)) throw new Error('Details required (maximum 5000 characters).');
-    const memberId = category === 'Action Item' ? String(payload.responsible_member_id || '') : '';
-    const member = memberId ? this.state.members.find(m => m.id === memberId) : null;
-    if (memberId && !member) throw new Error('Responsible member not found.');
-    const due = category === 'Action Item' && payload.due_date ? assertValidDate(payload.due_date, 'Deadline') : '';
-    let attendance = null;
-    if (category === 'Attendance') {
-      if (!payload.attendance || typeof payload.attendance !== 'object' || Array.isArray(payload.attendance)) throw new Error('Attendance checklist is required.');
-      const active = this.state.members.filter(m => m.status === 'Active');
-      if (!active.length) throw new Error('No active members to mark.');
-      const validIds = new Set(active.map(m => m.id));
-      if (Object.keys(payload.attendance).some(id => !validIds.has(id))) throw new Error('Invalid attendance member.');
-      attendance = active.map(m => ({member_id:m.id, member_name:m.name, status:payload.attendance[m.id]}));
-      if (attendance.some(a => !['Present','Absent','Excused'].includes(a.status))) throw new Error('Mark every active member Present, Absent or Excused.');
+    addManualLog(token, payload = {}) {
+      const sess = this.assertSecretary(token);
+      const description = String(payload.description || '').trim();
+      if (!description || description.length > 5000) throw new Error('Description required (maximum 5000 characters).');
+      const entry = this.addAuditLog({tab:'10. Log of All Records',action:'Manual',whatChanged:description,
+        oldValue:'Nil',newValue:'Nil',who:`${sess.memberName} (Secretary)`});
+      entry.meeting_date = this.state.meeting.date;
+      this.saveToFile(this.state);this.emitUpdate();return entry;
     }
-    const details = attendance ? `Attendance: ${attendance.map(a => `${a.member_name} (${a.status})`).join('; ')}` : `${category}: ${description}${member ? ` | Responsible: ${member.name}` : ''}${due ? ` | Due: ${due}` : ''}`;
-    const entry = this.addAuditLog({tab:'10. Log of All Records',action:'Manual',whatChanged:details,
-      oldValue:'—',newValue:`Meeting: ${this.state.meeting.date}`,who:`${sess.memberName} (Secretary)`});
-    entry.meeting_date = this.state.meeting.date;
-    if (attendance) entry.attendance = attendance;
-    this.saveToFile(this.state); this.emitUpdate(); return entry;
-  }
     // ==================== MANUAL CASHBOOK ENTRIES ====================
     validateManualEntry(book, payload) {
       const bookNum = Number(book);
@@ -1185,7 +1183,7 @@ class StateManager extends EventEmitter {
     }
   // ==================== TAB 1: REGISTER ====================
 
-  addMember(token, { name, phone, join_date, status, is_secretary }) {
+  addMember(token, { name, phone, join_date, status, is_secretary, role }) {
     const sess = this.assertSecretary(token);
     const cleanName = String(name || '').trim();
     const cleanPhone = String(phone || '').trim();
@@ -1207,7 +1205,7 @@ class StateManager extends EventEmitter {
       join_date: joinDate,
       status: cleanStatus,
       is_secretary: makeSecretary,
-      role: makeSecretary ? 'Secretary' : 'Member',
+      role: makeSecretary ? 'Secretary' : (['Chairperson','Treasurer','Keyholder','Approver','Member'].includes(role) ? role : 'Member'),
       email: '',
       payhub_customer_id: '',
     };
@@ -1246,7 +1244,7 @@ class StateManager extends EventEmitter {
     return member;
   }
 
-  updateMember(token, memberId, { name, phone, join_date, status, is_secretary }) {
+  updateMember(token, memberId, { name, phone, join_date, status, is_secretary, role }) {
     const sess = this.assertSecretary(token);
     const member = this.state.members.find((m) => m.id === memberId);
     if (!member) throw new Error('Member not found.');
@@ -1285,7 +1283,7 @@ class StateManager extends EventEmitter {
     member.join_date = joinDate;
     member.status = cleanStatus;
     member.is_secretary = wantSecretary;
-    member.role = wantSecretary ? 'Secretary' : (member.role === 'Secretary' ? 'Member' : (member.role || 'Member'));
+    member.role = wantSecretary ? 'Secretary' : (['Chairperson','Treasurer','Keyholder','Approver','Member'].includes(role) ? role : (member.role === 'Secretary' ? 'Member' : (member.role || 'Member')));
 
     // Keep member_name in sync across ledgers if renamed
     if (oldName !== cleanName) {

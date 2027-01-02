@@ -147,6 +147,10 @@ app.post('/api/meeting/end', (req, res) => {
     res.json({ success: true, item, data: stateManager.getPublicState() }); }
   catch (err) { sendError(res, err); }
 });
+app.put('/api/meeting/attendance/:memberId', (req,res) => {
+  try { const item = stateManager.saveAttendance(extractToken(req),req.params.memberId,req.body?.status);res.json({success:true,item,data:stateManager.getPublicState()}); }
+  catch(err) {sendError(res,err);} 
+});
 // ==================== TAB 1: REGISTER ====================
 
 app.post('/api/members', (req, res) => {
