@@ -84,6 +84,19 @@
     </section>
 
 
+      <section class="card" id="meetingRecordsSection" aria-label="Meeting records">
+        <div class="card-header"><div><div class="card-title">Meeting Records</div><div class="card-subtitle">Attendance, minutes, decisions, action items and saved financial snapshots.</div></div></div>
+        <div class="form-group" style="margin-bottom:12px"><label class="form-label" for="meetingRecordSelect">Select meeting</label><select class="form-select" id="meetingRecordSelect" onchange="app.renderMeetingRecord()"></select></div>
+        <div id="meetingRecordDetails" aria-live="polite"></div>
+        <div id="meetingRecordEdit" style="display:none">
+          <h3 style="margin:12px 0">Attendance</h3><div id="meetingAttendanceRows" class="meeting-attendance"></div>
+          <div class="form-group" style="margin:12px 0"><label class="form-label" for="meetingMinutes">Discussion / Minutes</label><textarea id="meetingMinutes" class="form-input" rows="5" maxlength="20000"></textarea></div>
+          <div class="form-group" style="margin:12px 0"><label class="form-label" for="meetingDecisions">Decisions / Resolutions</label><textarea id="meetingDecisions" class="form-input" rows="4" maxlength="20000"></textarea></div>
+          <h3 style="margin:12px 0">Action Items</h3><div id="meetingActionRows"></div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="app.addMeetingActionRow()">+ Add Action</button>
+          <div style="margin-top:14px"><button type="button" class="btn btn-secondary" onclick="app.saveMeetingRecord()">Save Meeting Record</button></div>
+        </div>
+      </section>
     <!-- Global View-Only Notice (shown on Tabs 1-9 when not logged in as Secretary) -->
     <div id="globalViewOnlyBanner" class="view-only-banner">
       <div>
