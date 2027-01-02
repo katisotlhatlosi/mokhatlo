@@ -384,37 +384,38 @@ const app = (function () {
 
   // ==================== TAB 1: REGISTER ====================
 
-    function renderTab1Register(state) {
-      const isSec = BookApi.isSecretary();
-      renderActionButton('tab1ActionArea', '+ Add Member', 'app.openAddMemberModal()');
-      const members = state.members || [];
-      const activeCount = members.filter(m => m.status === 'Active').length;
-      const meeting = state.meeting || {};
-      const current = (state.attendance_records || []).find(a => a.meeting_id === meeting.id);
-      const attendance = new Map((current?.entries || []).map(a => [a.member_id,a.status]));
-      const marked = [...attendance.values()];
-      document.getElementById('tab1Stats').innerHTML = `
-        <div class="stat-card blue"><div class="stat-label">Total Members</div><div class="stat-value">${members.length}</div></div>
-        <div class="stat-card green"><div class="stat-label">Present</div><div class="stat-value">${marked.filter(v => v === 'Present').length}</div></div>
-        <div class="stat-card amber"><div class="stat-label">Absent</div><div class="stat-value">${marked.filter(v => v === 'Absent').length}</div></div>
-        <div class="stat-card purple"><div class="stat-label">Excused</div><div class="stat-value">${marked.filter(v => v === 'Excused').length}</div></div>`;
-      const tbody = document.getElementById('tab1Tbody');
-      if (!members.length) { tbody.innerHTML = '<tr><td colspan="7">No members registered.</td></tr>'; return; }
-      tbody.innerHTML = members.map((m,idx) => {
-        const status = attendance.get(m.id) || '';
-        const selector = isSec && m.status === 'Active' ? `<select class="form-select" aria-label="Attendance for ${escapeHtml(m.name)}" onchange="app.markAttendance('${escapeHtml(m.id)}',this.value)">
-          <option value="">Not marked</option>${['Present','Absent','Excused'].map(v => `<option value="${v}" ${status === v ? 'selected' : ''}>${v}</option>`).join('')}</select>` : `<span class="badge ${status === 'Present' ? 'badge-active' : 'badge-inactive'}">${escapeHtml(status || (m.status === 'Inactive' ? 'Inactive member' : 'Not marked'))}</span>`;
-        return `<tr><td><strong>${idx+1}</strong></td><td><strong>${escapeHtml(m.name)}</strong></td><td>${escapeHtml(m.phone)}</td>
-          <td>${escapeHtml(meeting.date || 'No meeting started')}</td><td>${selector}</td><td>${escapeHtml(m.is_secretary ? 'Secretary' : (m.role || 'Member'))}</td>
-          <td>${isSec ? `<div class="action-cell"><button class="btn btn-outline btn-sm" onclick="app.openEditMemberModal('${escapeHtml(m.id)}')">Edit</button>${!m.is_secretary ? `<button class="btn btn-danger btn-sm" onclick="app.deleteMember('${escapeHtml(m.id)}')">Delete</button>` : ''}</div>` : 'View only'}</td></tr>`;
-      }).join('');
-    }
-    async function markAttendance(id,status) {
-      if (!BookApi.isSecretary()) return showMeetingLocked();
-      if (!status) return;
-      try { await BookApi.saveAttendance(id,status); renderCurrentTab();showToast('Attendance saved.','success'); }
-      catch(err) {showToast(err.message,'error');renderCurrentTab();}
-    }
+  let attendanceDraft = {};
+  let attendanceMeetingId = null;
+  function renderTab1Register(state) {
+    const members=state.members || [], meeting=state.meeting || {};
+    const isSec=BookApi.isSecretary();
+    renderActionButton('tab1ActionArea','+ Add Member','app.openAddMemberModal()');
+    const rec=(state.attendance_records || []).find(a=>a.meeting_id===meeting.id);
+    if (attendanceMeetingId !== meeting.id) {attendanceMeetingId=meeting.id;attendanceDraft={};}
+    const saved=Object.fromEntries((rec?.entries || []).map(e=>[e.member_id,e.status]));
+    const all={...saved,...attendanceDraft};
+    document.getElementById('tab1Stats').innerHTML=`<div class="stat-card blue"><div class="stat-label">Total Members</div><div class="stat-value">${members.length}</div></div>${['Present','Absent','Excused'].map((v,i)=>`<div class="stat-card ${['green','amber','purple'][i]}"><div class="stat-label">${v}</div><div class="stat-value">${Object.values(all).filter(x=>x===v).length}</div></div>`).join('')}`;
+    const save=document.getElementById('tab1AttendanceSave');
+    save.innerHTML=isSec?'<button type="button" class="btn btn-secondary" onclick="app.saveAttendanceRegister()">Save Attendance</button>':(meeting.active?'Secretary can mark attendance':'Meeting locked');
+    document.getElementById('tab1Tbody').innerHTML=members.map((m,i)=>{
+      const value=all[m.id] || '';
+      const attendance=isSec && m.status==='Active'?`<select class="form-select" aria-label="Attendance for ${escapeHtml(m.name)}" data-member-attendance="${escapeHtml(m.id)}"><option value="">Not marked</option>${['Present','Absent','Excused'].map(v=>`<option value="${v}" ${value===v?'selected':''}>${v}</option>`).join('')}</select>`:escapeHtml(value || (m.status==='Inactive'?'Inactive member':'Not marked'));
+      return `<tr><td>${i+1}</td><td><strong>${escapeHtml(m.name)}</strong></td><td>${escapeHtml(m.phone)}</td><td>${escapeHtml(meeting.date || 'No meeting')}</td><td>${attendance}</td><td>${escapeHtml(m.is_secretary?'Secretary':m.role || 'Member')}</td><td>${isSec?`<button class="btn btn-outline btn-sm" onclick="app.openEditMemberModal('${escapeHtml(m.id)}')">Edit</button>${m.is_secretary?'':`<button class="btn btn-danger btn-sm" onclick="app.deleteMember('${escapeHtml(m.id)}')">Delete</button>`}`:'View only'}</td></tr>`;
+    }).join('') || '<tr><td colspan="7">No members registered.</td></tr>';
+    document.querySelectorAll('[data-member-attendance]').forEach(el=>el.addEventListener('change',()=>{
+      attendanceDraft[el.dataset.memberAttendance]=el.value;
+      const merged={...saved,...attendanceDraft};
+      document.querySelectorAll('#tab1Stats .stat-value').forEach((node,i)=>{if(i>0)node.textContent=Object.values(merged).filter(v=>v===['Present','Absent','Excused'][i-1]).length;});
+    }));
+  }
+  async function saveAttendanceRegister() {
+    if(!BookApi.isSecretary())return showMeetingLocked();
+    const entries={};
+    document.querySelectorAll('[data-member-attendance]').forEach(el=>{if(el.value)entries[el.dataset.memberAttendance]=el.value;});
+    if(!Object.keys(entries).length){showToast('Mark at least one member before saving.','warning');return;}
+    try{await BookApi.saveAttendance(entries);attendanceDraft={};renderCurrentTab();showToast('Attendance saved for this meeting.','success');}
+    catch(err){showToast(err.message,'error');}
+  }
   // ==================== TAB 2: SOCIAL FUND (SF) LEDGER ====================
 
   function clearSfFilter() {
@@ -892,17 +893,16 @@ const app = (function () {
   }
   // ==================== TAB 10: LOG OF ALL RECORDS ====================
 
-        function openManualLogModal() {
-      if (!BookApi.isSecretary()) return showMeetingLocked();
-      document.getElementById('manualLogDescription').value = '';
-      setBannerError('manualLogError',''); openModal('modalManualLog');
-    }
-    async function handleManualLogSubmit(e) {
-      e.preventDefault();
-      const description = document.getElementById('manualLogDescription').value.trim();
-      try { await BookApi.addManualLog({description});closeModal('modalManualLog');renderCurrentTab();showToast('Manual log saved.','success'); }
-      catch(err) {setBannerError('manualLogError',err.message);}
-    }
+      function openManualLogModal() {
+    if(!BookApi.isSecretary())return showMeetingLocked();
+    document.getElementById('manualLogDescription').value='';
+    setBannerError('manualLogError','');openModal('modalManualLog');
+  }
+  async function handleManualLogSubmit(e) {
+    e.preventDefault();
+    try{await BookApi.addManualLog({description:document.getElementById('manualLogDescription').value.trim()});closeModal('modalManualLog');renderCurrentTab();showToast('Manual entry saved.','success');}
+    catch(err){setBannerError('manualLogError',err.message);}
+  }
 function clearLogFilters() {
     document.getElementById('logSearchInput').value = '';
     document.getElementById('logDateFilter').value = '';
@@ -1065,6 +1065,7 @@ function clearLogFilters() {
     document.getElementById('memberJoinDateInput').value = todayStr();
     document.getElementById('memberStatusSelect').value = 'Active';
     document.getElementById('memberIsSecretaryInput').checked = false;
+    document.getElementById('memberRoleSelect').value='Member';
     openModal('modalMember');
   }
 
@@ -1079,6 +1080,7 @@ function clearLogFilters() {
     document.getElementById('memberJoinDateInput').value = member.join_date;
     document.getElementById('memberStatusSelect').value = member.status;
     document.getElementById('memberIsSecretaryInput').checked = Boolean(member.is_secretary);
+    document.getElementById('memberRoleSelect').value=member.is_secretary?'Secretary':member.role || 'Member';
     openModal('modalMember');
   }
 
@@ -1091,7 +1093,8 @@ function clearLogFilters() {
       phone: document.getElementById('memberPhoneInput').value.trim(),
       join_date: document.getElementById('memberJoinDateInput').value,
       status: document.getElementById('memberStatusSelect').value,
-      is_secretary: document.getElementById('memberIsSecretaryInput').checked,
+      is_secretary: document.getElementById('memberIsSecretaryInput').checked || document.getElementById('memberRoleSelect').value==='Secretary',
+      role: document.getElementById('memberRoleSelect').value,
     };
     try {
       if (id) {
@@ -1640,7 +1643,7 @@ function clearLogFilters() {
     openRepayLoanModal,
     handleLoanRepaySubmit,
     deleteLoan,
-    clearLogFilters,
+    clearLogFilters, openManualLogModal, handleManualLogSubmit, saveAttendanceRegister,
     showMeetingLocked,
     openChairModal, handleChairLogin, handleStartMeeting, handleEndMeeting, handleChairPinChange,
     openManualModal, handleManualSubmit, deleteManual,
